@@ -13,6 +13,8 @@ from pathlib import Path
 import gesture_commands
 import commands
 
+HELD_GESTURES = ("closed_fist", "open_palm")
+
 
 class WakeWordController:
     def __init__(self, logger, callback):
@@ -222,7 +224,7 @@ class GestureController:
             if frame is None:
                 continue
 
-            events = self.detector.process_frame(frame)
+            events = self.detector.process_frame(frame, self.game_mode)
 
             if not self.game_mode and self.detector.cursor_positions:
                 self.gesture_command_controller.handle_move(self.detector.cursor_positions)
@@ -320,6 +322,24 @@ class GameProfilerController:
         for profiler in self.profilers:
             profiler.action(name, argument, duration)
 
+    def gesture(self, hand, gesture):
+        released = gesture.endswith("_end")
+        base = gesture[:-4] if released else gesture
+        held = base in HELD_GESTURES
+        names = (f"{hand}_{base}", base)
+        for profiler in list(self.profilers):
+            for key, assigned in profiler.get_keys().items():
+                if assigned.lower() not in names:
+                    continue
+                name, _, argument = key.partition(".")
+                argument = argument or None
+                if released:
+                    profiler.release(name, argument)
+                elif held:
+                    profiler.action(name, argument)
+                else:
+                    profiler.pulse(name, argument)
+
     def release(self, name, argument=None):
         for profiler in self.profilers:
             profiler.release(name, argument)
@@ -327,11 +347,3 @@ class GameProfilerController:
     def release_all(self):
         for profiler in self.profilers:
             profiler.release_all()
-
-    def gesture(self, hand, gesture):
-        names = (f"{hand}_{gesture}", gesture)
-        for profiler in list(self.profilers):
-            for key, assigned in profiler.get_keys().items():
-                if assigned.lower() in names:
-                    name, _, argument = key.partition(".")
-                    profiler.action(name, argument or None)

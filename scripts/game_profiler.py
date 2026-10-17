@@ -179,6 +179,12 @@ class GameProfiler:
         seconds = self.profile.settings["tap_time"] if duration is None else parse_duration(duration)
         self.hold(key, seconds)
 
+    def pulse(self, name, argument=None):
+        key = name.lower() if argument is None else f"{name.lower()}.{str(argument).lower()}"
+        binding = self.profile.bindings.get(key)
+        duration = self.profile.settings.get("pulse_time", 0.5) if binding is not None and binding.mode == "hold" else None
+        self.action(name, argument, duration)
+
     def run_combo(self, name):
         cancel = threading.Event()
         with self.lock:

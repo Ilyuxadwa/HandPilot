@@ -126,6 +126,9 @@ class HandState:
         self.pending_static_count = 0
         self.last_static_fire_time = 0.0
         self.last_swipe_fire_time = 0.0
+        self.held_pose = None
+        self.pose_candidate = None
+        self.pose_count = 0
 
         self.landmarks = None
         self.raw_gesture_name = None
@@ -135,6 +138,10 @@ class HandState:
         self.cursor_position = None
 
     def clear(self):
+        events = [f"{self.held_pose.lower()}_end"] if self.held_pose else []
+        self.held_pose = None
+        self.pose_candidate = None
+        self.pose_count = 0
         self.swipe_tracker.reset()
         self.adjustment_tracker.reset()
         self.reset_static_debounce()
@@ -144,8 +151,9 @@ class HandState:
         self.pointer_state = None
         self.adjustment_gesture = None
         self.cursor_position = None
+        return events
 
-    def update(self, landmarks, canned_name, now):
+    def update(self, landmarks, canned_name, now, game_mode=False):
         self.landmarks = landmarks
         self.raw_gesture_name = canned_name
         self.cursor_position = None
@@ -161,8 +169,12 @@ class HandState:
         if self.pointer_state == "point":
             self.cursor_position = self.get_cursor_position(landmarks)
 
-        if self.pointer_state is None and canned_name in ADJUSTMENT_GESTURES:
+        if self.pointer_state is None and canned_name in ADJUSTMENT_GESTURES and not game_mode:
             self.adjustment_gesture = canned_name
+
+        events = []
+        pose = canned_name if game_mode and self.pointer_state is None and canned_name in ADJUSTMENT_GESTURES else None
+        events.extend(self.update_pose(pose))
 
         wrist = landmarks[0]
         active_continuous_gesture = self.pointer_state is not None or self.adjustment_gesture is not None
@@ -176,13 +188,15 @@ class HandState:
                 self.last_swipe_fire_time = now
                 self.reset_static_debounce()
                 self.adjustment_tracker.reset()
-                return swipe
+                events.append(swipe)
+                return events
 
         if self.adjustment_gesture:
             step = self.adjustment_tracker.update(wrist.x, wrist.y)
             if step:
                 self.reset_static_debounce()
-                return f"{self.adjustment_gesture.lower()}_{step}"
+                events.append(f"{self.adjustment_gesture.lower()}_{step}")
+                return events
         else:
             self.adjustment_tracker.reset()
 
@@ -198,9 +212,27 @@ class HandState:
 
         fired = self.debounce_static_gesture(candidate_name, now)
         if fired:
-            return fired.lower()
+            events.append(fired.lower())
 
-        return None
+        return events
+
+    def update_pose(self, pose):
+        events = []
+
+        if pose == self.pose_candidate:
+            self.pose_count += 1
+        else:
+            self.pose_candidate = pose
+            self.pose_count = 1
+
+        if self.pose_count >= STATIC_CONFIRM_FRAMES and self.pose_candidate != self.held_pose:
+            if self.held_pose:
+                events.append(f"{self.held_pose.lower()}_end")
+            self.held_pose = self.pose_candidate
+            if self.held_pose:
+                events.append(self.held_pose.lower())
+
+        return events
 
     def get_pointer_state(self, landmarks):
         index_extended = landmarks[8].y < landmarks[6].y - FINGER_EXTENDED_MARGIN
@@ -273,7 +305,7 @@ class GestureDetector:
         self.last_fired_label = None
         self.last_fired_time = 0.0
 
-    def process_frame(self, frame):
+    def process_frame(self, frame, game_mode=False):
         rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
         timestamp_ms = int((time.time() - self.start_time) * 1000)
@@ -287,14 +319,13 @@ class GestureDetector:
         for hand in HAND_NAMES:
             state = self.hands[hand]
 
-            if hand not in assigned:
-                state.clear()
-                continue
+            if hand in assigned:
+                landmarks, canned_name = assigned[hand]
+                gestures = state.update(landmarks, canned_name, now, game_mode)
+            else:
+                gestures = state.clear()
 
-            landmarks, canned_name = assigned[hand]
-            gesture = state.update(landmarks, canned_name, now)
-
-            if gesture:
+            for gesture in gestures:
                 self.last_fired_label = f"{hand}_{gesture}"
                 self.last_fired_time = time.time()
                 events.append((hand, gesture))
