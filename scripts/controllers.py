@@ -13,8 +13,6 @@ from pathlib import Path
 import gesture_commands
 import commands
 
-HELD_GESTURES = ("closed_fist", "open_palm")
-
 
 class WakeWordController:
     def __init__(self, logger, callback):
@@ -224,23 +222,26 @@ class GestureController:
             if frame is None:
                 continue
 
-            events = self.detector.process_frame(frame, self.game_mode)
+            events = self.detector.process_frame(frame)
 
-            if not self.game_mode and self.detector.cursor_positions:
-                self.gesture_command_controller.handle_move(self.detector.cursor_positions)
+            if self.game_mode:
+                self.game_callback(self.detector.active_gestures)
+            else:
+                if self.detector.cursor_positions:
+                    self.gesture_command_controller.handle_move(self.detector.cursor_positions)
 
-            for hand, gesture in events:
-                if self.logger:
-                    self.logger.info(f"Gesture recognized: {hand} {gesture}")
-                if self.game_mode:
-                    self.game_callback(hand, gesture)
-                else:
+                for hand, gesture in events:
+                    if self.logger:
+                        self.logger.info(f"Gesture recognized: {hand} {gesture}")
                     self.gesture_command_controller.handle_gesture(hand, gesture)
 
             if self.show_preview:
                 active_region = self.gesture_command_controller.get_active_region()
-                if not self.detector.render_preview(frame, active_region):
+                if not self.detector.render_preview(frame, active_region, self.game_mode):
                     self.running = False
+
+        if self.game_mode and self.game_callback:
+            self.game_callback({})
 
         self.detector.close()
         self.detector = None
@@ -307,6 +308,7 @@ class GestureCommandController:
 class GameProfilerController:
     def __init__(self):
         self.profilers = []
+        self.triggered = {}
 
     def add(self, profiler):
         if profiler not in self.profilers:
@@ -317,28 +319,34 @@ class GameProfilerController:
         if profiler in self.profilers:
             profiler.stop()
             self.profilers.remove(profiler)
+            self.triggered.pop(profiler, None)
 
     def action(self, name, argument=None, duration=None):
         for profiler in self.profilers:
             profiler.action(name, argument, duration)
 
-    def gesture(self, hand, gesture):
-        released = gesture.endswith("_end")
-        base = gesture[:-4] if released else gesture
-        held = base in HELD_GESTURES
-        names = (f"{hand}_{base}", base)
+    def triggered_keys(self, profiler, active):
+        gestures = set()
+        for hand, names in active.items():
+            for name in names:
+                gestures.add(f"{hand}_{name}")
+                gestures.add(name)
+                if name.startswith("swipe_"):
+                    gestures.add(f"{hand}_swipe")
+                    gestures.add("swipe")
+        return {key for key, assigned in profiler.get_keys().items() if assigned.lower() in gestures}
+
+    def update(self, active):
         for profiler in list(self.profilers):
-            for key, assigned in profiler.get_keys().items():
-                if assigned.lower() not in names:
-                    continue
+            wanted = self.triggered_keys(profiler, active)
+            previous = self.triggered.get(profiler, set())
+            for key in wanted - previous:
                 name, _, argument = key.partition(".")
-                argument = argument or None
-                if released:
-                    profiler.release(name, argument)
-                elif held:
-                    profiler.action(name, argument)
-                else:
-                    profiler.pulse(name, argument)
+                profiler.action(name, argument or None)
+            for key in previous - wanted:
+                name, _, argument = key.partition(".")
+                profiler.end(name, argument or None)
+            self.triggered[profiler] = wanted
 
     def release(self, name, argument=None):
         for profiler in self.profilers:

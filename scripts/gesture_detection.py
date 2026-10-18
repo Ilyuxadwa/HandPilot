@@ -14,6 +14,8 @@ GESTURE_MODEL_PATH = "assets/models/cv/gesture_recognizer.task"
 HAND_NAMES = ("left", "right")
 SWAP_HANDEDNESS = False
 HAND_CONTINUITY_DISTANCE = 0.2
+HAND_MEMORY_SECONDS = 0.6
+HANDEDNESS_MIN_SCORE = 0.85
 HAND_COLORS = {"left": (0, 255, 0), "right": (0, 165, 255)}
 
 STATIC_GESTURES = {"Thumb_Up", "Thumb_Down", "ILoveYou"}
@@ -23,6 +25,7 @@ SWIPE_HISTORY_SECONDS = 0.6
 SWIPE_MIN_DISTANCE = 0.25
 SWIPE_DOMINANCE_RATIO = 0.5
 SWIPE_COOLDOWN_SECONDS = 1.0
+SWIPE_MOTION_HOLD_RATIO = 0.4
 
 STATIC_CONFIRM_FRAMES = 3
 STATIC_COOLDOWN_SECONDS = 1.0
@@ -30,6 +33,15 @@ STATIC_COOLDOWN_SECONDS = 1.0
 PINCH_DISTANCE_THRESHOLD = 0.06
 FINGER_EXTENDED_MARGIN = 0.02
 ADJUSTMENT_STEP_DISTANCE = 0.05
+
+GAME_POSES = {"closed_fist", "open_palm"}
+GAME_ON_FRAMES = 2
+GAME_OFF_FRAMES = 3
+
+ZONE_CENTER_X = 0.5
+ZONE_CENTER_Y = 0.5
+ZONE_ENTER = 0.12
+ZONE_EXIT = 0.08
 
 HAND_CONNECTIONS = [
     (0, 1), (1, 2), (2, 3), (3, 4),
@@ -65,27 +77,37 @@ class SwipeTracker:
         cutoff = timestamp - SWIPE_HISTORY_SECONDS
         self.history = [entry for entry in self.history if entry[0] >= cutoff]
 
-    def detect_swipe(self):
+    def direction(self):
         if len(self.history) < 2:
             return None
 
-        start_time, start_x, start_y = self.history[0]
-        end_time, end_x, end_y = self.history[-1]
+        _, start_x, start_y = self.history[0]
+        _, end_x, end_y = self.history[-1]
 
         delta_x = end_x - start_x
         delta_y = end_y - start_y
 
         if abs(delta_x) >= SWIPE_MIN_DISTANCE and abs(delta_y) <= abs(delta_x) * SWIPE_DOMINANCE_RATIO:
-            direction = "swipe_right" if delta_x > 0 else "swipe_left"
-            self.history.clear()
-            return direction
+            return "swipe_right" if delta_x > 0 else "swipe_left"
 
         if abs(delta_y) >= SWIPE_MIN_DISTANCE and abs(delta_x) <= abs(delta_y) * SWIPE_DOMINANCE_RATIO:
-            direction = "swipe_down" if delta_y > 0 else "swipe_up"
-            self.history.clear()
-            return direction
+            return "swipe_down" if delta_y > 0 else "swipe_up"
 
         return None
+
+    def detect_swipe(self):
+        direction = self.direction()
+        if direction:
+            self.history.clear()
+        return direction
+
+    def is_moving(self):
+        if len(self.history) < 2:
+            return False
+
+        _, start_x, start_y = self.history[0]
+        _, end_x, end_y = self.history[-1]
+        return math.hypot(end_x - start_x, end_y - start_y) >= SWIPE_MIN_DISTANCE * SWIPE_MOTION_HOLD_RATIO
 
     def reset(self):
         self.history.clear()
@@ -126,9 +148,6 @@ class HandState:
         self.pending_static_count = 0
         self.last_static_fire_time = 0.0
         self.last_swipe_fire_time = 0.0
-        self.held_pose = None
-        self.pose_candidate = None
-        self.pose_count = 0
 
         self.landmarks = None
         self.raw_gesture_name = None
@@ -137,11 +156,13 @@ class HandState:
         self.adjustment_gesture = None
         self.cursor_position = None
 
+        self.motion_tracker = SwipeTracker()
+        self.zone_state = {"x": None, "y": None}
+        self.on_count = {}
+        self.off_count = {}
+        self.active = set()
+
     def clear(self):
-        events = [f"{self.held_pose.lower()}_end"] if self.held_pose else []
-        self.held_pose = None
-        self.pose_candidate = None
-        self.pose_count = 0
         self.swipe_tracker.reset()
         self.adjustment_tracker.reset()
         self.reset_static_debounce()
@@ -151,9 +172,8 @@ class HandState:
         self.pointer_state = None
         self.adjustment_gesture = None
         self.cursor_position = None
-        return events
 
-    def update(self, landmarks, canned_name, now, game_mode=False):
+    def update(self, landmarks, canned_name, now):
         self.landmarks = landmarks
         self.raw_gesture_name = canned_name
         self.cursor_position = None
@@ -169,12 +189,8 @@ class HandState:
         if self.pointer_state == "point":
             self.cursor_position = self.get_cursor_position(landmarks)
 
-        if self.pointer_state is None and canned_name in ADJUSTMENT_GESTURES and not game_mode:
+        if self.pointer_state is None and canned_name in ADJUSTMENT_GESTURES:
             self.adjustment_gesture = canned_name
-
-        events = []
-        pose = canned_name if game_mode and self.pointer_state is None and canned_name in ADJUSTMENT_GESTURES else None
-        events.extend(self.update_pose(pose))
 
         wrist = landmarks[0]
         active_continuous_gesture = self.pointer_state is not None or self.adjustment_gesture is not None
@@ -188,15 +204,13 @@ class HandState:
                 self.last_swipe_fire_time = now
                 self.reset_static_debounce()
                 self.adjustment_tracker.reset()
-                events.append(swipe)
-                return events
+                return swipe
 
         if self.adjustment_gesture:
             step = self.adjustment_tracker.update(wrist.x, wrist.y)
             if step:
                 self.reset_static_debounce()
-                events.append(f"{self.adjustment_gesture.lower()}_{step}")
-                return events
+                return f"{self.adjustment_gesture.lower()}_{step}"
         else:
             self.adjustment_tracker.reset()
 
@@ -212,27 +226,88 @@ class HandState:
 
         fired = self.debounce_static_gesture(candidate_name, now)
         if fired:
-            events.append(fired.lower())
+            return fired.lower()
 
-        return events
+        return None
 
-    def update_pose(self, pose):
-        events = []
+    def current(self, landmarks, canned_name, now):
+        raw = set()
 
-        if pose == self.pose_candidate:
-            self.pose_count += 1
-        else:
-            self.pose_candidate = pose
-            self.pose_count = 1
+        if canned_name and canned_name != "None":
+            name = canned_name.lower()
+            if name not in GAME_POSES or self.pointer_state is None:
+                raw.add(name)
 
-        if self.pose_count >= STATIC_CONFIRM_FRAMES and self.pose_candidate != self.held_pose:
-            if self.held_pose:
-                events.append(f"{self.held_pose.lower()}_end")
-            self.held_pose = self.pose_candidate
-            if self.held_pose:
-                events.append(self.held_pose.lower())
+        if self.pointer_state:
+            raw.add(self.pointer_state)
 
-        return events
+        if self.pinch_distance is not None and self.pinch_distance < PINCH_DISTANCE_THRESHOLD:
+            raw.add("pinch")
+
+        raw.update(self.zone_names(landmarks[9]))
+
+        wrist = landmarks[0]
+        self.motion_tracker.update(wrist.x, wrist.y, now)
+        motion = self.motion_tracker.direction()
+        if motion:
+            raw.add(motion)
+
+        protected = GAME_POSES if self.motion_tracker.is_moving() and not (raw & GAME_POSES) else ()
+        return self.stabilize(raw, protected)
+
+    def missing(self):
+        self.motion_tracker.reset()
+        self.zone_state = {"x": None, "y": None}
+        return self.stabilize(set(), ())
+
+    def zone_names(self, point):
+        offsets = {"x": point.x - ZONE_CENTER_X, "y": point.y - ZONE_CENTER_Y}
+        names = {"x": ("zone_left", "zone_right"), "y": ("zone_up", "zone_down")}
+        active = set()
+
+        for axis, value in offsets.items():
+            negative, positive = names[axis]
+            current = self.zone_state[axis]
+
+            if current is None:
+                if value <= -ZONE_ENTER:
+                    current = negative
+                elif value >= ZONE_ENTER:
+                    current = positive
+            elif current == negative and value > -ZONE_EXIT:
+                current = None
+            elif current == positive and value < ZONE_EXIT:
+                current = None
+
+            self.zone_state[axis] = current
+            if current:
+                active.add(current)
+
+        return active
+
+    def stabilize(self, raw, protected):
+        for name in raw:
+            self.off_count.pop(name, None)
+            self.on_count[name] = self.on_count.get(name, 0) + 1
+            if self.on_count[name] >= GAME_ON_FRAMES:
+                self.active.add(name)
+
+        for name in list(self.on_count):
+            if name not in raw:
+                del self.on_count[name]
+
+        for name in list(self.active):
+            if name in raw:
+                continue
+            if name in protected:
+                self.off_count.pop(name, None)
+                continue
+            self.off_count[name] = self.off_count.get(name, 0) + 1
+            if self.off_count[name] >= GAME_OFF_FRAMES:
+                self.active.discard(name)
+                del self.off_count[name]
+
+        return set(self.active)
 
     def get_pointer_state(self, landmarks):
         index_extended = landmarks[8].y < landmarks[6].y - FINGER_EXTENDED_MARGIN
@@ -301,11 +376,13 @@ class GestureDetector:
         self.start_time = time.time()
 
         self.hands = {hand: HandState() for hand in HAND_NAMES}
+        self.last_seen = {hand: None for hand in HAND_NAMES}
+        self.active_gestures = {hand: set() for hand in HAND_NAMES}
         self.cursor_positions = {}
         self.last_fired_label = None
         self.last_fired_time = 0.0
 
-    def process_frame(self, frame, game_mode=False):
+    def process_frame(self, frame):
         rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
         timestamp_ms = int((time.time() - self.start_time) * 1000)
@@ -313,22 +390,31 @@ class GestureDetector:
         result = self.recognizer.recognize_for_video(mp_image, timestamp_ms)
         now = time.time()
 
-        assigned = self.assign_hands(result)
+        assigned = self.assign_hands(result, now)
         events = []
+        active = {}
 
         for hand in HAND_NAMES:
             state = self.hands[hand]
 
-            if hand in assigned:
-                landmarks, canned_name = assigned[hand]
-                gestures = state.update(landmarks, canned_name, now, game_mode)
-            else:
-                gestures = state.clear()
+            if hand not in assigned:
+                state.clear()
+                active[hand] = state.missing()
+                continue
 
-            for gesture in gestures:
+            landmarks, canned_name = assigned[hand]
+            wrist = landmarks[0]
+            self.last_seen[hand] = (wrist.x, wrist.y, now)
+
+            gesture = state.update(landmarks, canned_name, now)
+            active[hand] = state.current(landmarks, canned_name, now)
+
+            if gesture:
                 self.last_fired_label = f"{hand}_{gesture}"
                 self.last_fired_time = time.time()
                 events.append((hand, gesture))
+
+        self.active_gestures = active
 
         self.cursor_positions = {
             hand: state.cursor_position
@@ -340,52 +426,71 @@ class GestureDetector:
 
     def top_category(self, categories_per_hand, index):
         if index < len(categories_per_hand) and categories_per_hand[index]:
-            return categories_per_hand[index][0].category_name
-        return None
+            category = categories_per_hand[index][0]
+            return category.category_name, category.score
+        return None, 0.0
 
-    def assign_hands(self, result):
+    def remembered(self, hand, now):
+        seen = self.last_seen[hand]
+        return seen is not None and now - seen[2] <= HAND_MEMORY_SECONDS
+
+    def distance_to(self, hand, wrist):
+        seen = self.last_seen[hand]
+        return math.hypot(wrist.x - seen[0], wrist.y - seen[1])
+
+    def assign_hands(self, result, now):
         entries = []
         for index, landmarks in enumerate(result.hand_landmarks):
-            entries.append((
-                landmarks,
-                self.top_category(result.gestures, index),
-                self.top_category(result.handedness, index),
-            ))
+            gesture_name, _ = self.top_category(result.gestures, index)
+            label, score = self.top_category(result.handedness, index)
+            entries.append((landmarks, gesture_name, label, score))
 
         if not entries:
             return {}
 
         if len(entries) >= 2:
             entries.sort(key=lambda entry: entry[0][0].x)
+            left, right = entries[0], entries[-1]
+
+            if self.remembered("left", now) and self.remembered("right", now):
+                keep = self.distance_to("left", left[0][0]) + self.distance_to("right", right[0][0])
+                swap = self.distance_to("right", left[0][0]) + self.distance_to("left", right[0][0])
+                if swap < keep:
+                    left, right = right, left
+
             return {
-                "left": (entries[0][0], entries[0][1]),
-                "right": (entries[-1][0], entries[-1][1]),
+                "left": (left[0], left[1]),
+                "right": (right[0], right[1]),
             }
 
-        landmarks, canned_name, label = entries[0]
+        landmarks, canned_name, label, score = entries[0]
         wrist = landmarks[0]
 
-        hand = self.nearest_previous_hand(wrist)
+        hand = self.nearest_remembered_hand(wrist, now)
 
         if hand is None:
-            hand = "left" if wrist.x < 0.5 else "right"
-            if label and label.lower() in HAND_NAMES:
-                hand = label.lower()
-                if SWAP_HANDEDNESS:
-                    hand = "right" if hand == "left" else "left"
+            hand = self.hand_from_label(label, score, wrist)
 
         return {hand: (landmarks, canned_name)}
 
-    def nearest_previous_hand(self, wrist):
+    def nearest_remembered_hand(self, wrist, now):
         best_hand, best_distance = None, HAND_CONTINUITY_DISTANCE
-        for hand, state in self.hands.items():
-            if not state.landmarks:
+        for hand in HAND_NAMES:
+            if not self.remembered(hand, now):
                 continue
-            previous = state.landmarks[0]
-            distance = math.hypot(wrist.x - previous.x, wrist.y - previous.y)
+            distance = self.distance_to(hand, wrist)
             if distance < best_distance:
                 best_hand, best_distance = hand, distance
         return best_hand
+
+    def hand_from_label(self, label, score, wrist):
+        if label and label.lower() in HAND_NAMES and score >= HANDEDNESS_MIN_SCORE:
+            hand = label.lower()
+            if SWAP_HANDEDNESS:
+                hand = "right" if hand == "left" else "left"
+            return hand
+
+        return "left" if wrist.x < 0.5 else "right"
 
     def open_camera(self, camera_index=0):
         self.capture = cv2.VideoCapture(camera_index)
@@ -397,14 +502,21 @@ class GestureDetector:
             return None
         return cv2.flip(frame, 1)
 
-    def render_preview(self, frame, active_region):
+    def render_preview(self, frame, active_region, game_mode=False):
         height, width = frame.shape[:2]
 
-        x_min, x_max, y_min, y_max = active_region
+        if game_mode:
+            x_min, x_max = ZONE_CENTER_X - ZONE_ENTER, ZONE_CENTER_X + ZONE_ENTER
+            y_min, y_max = ZONE_CENTER_Y - ZONE_ENTER, ZONE_CENTER_Y + ZONE_ENTER
+            zone_label = "camera zone"
+        else:
+            x_min, x_max, y_min, y_max = active_region
+            zone_label = "cursor zone"
+
         top_left = (int(x_min * width), int(y_min * height))
         bottom_right = (int(x_max * width), int(y_max * height))
         cv2.rectangle(frame, top_left, bottom_right, (0, 255, 255), 2)
-        cv2.putText(frame, "cursor zone", (top_left[0], top_left[1] - 8),
+        cv2.putText(frame, zone_label, (top_left[0], top_left[1] - 8),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 1)
 
         for hand in HAND_NAMES:
@@ -431,6 +543,8 @@ class GestureDetector:
             ]
             if state.pinch_distance is not None:
                 lines.append(f"{tag} pinch: {state.pinch_distance:.3f}")
+            if game_mode:
+                lines.append(f"{tag} now: {' '.join(sorted(state.active)) or 'none'}")
 
             for line_index, line in enumerate(lines):
                 cv2.putText(frame, line, (column_x, 30 + line_index * 25),
@@ -438,7 +552,7 @@ class GestureDetector:
 
         showing_fired = (self.last_fired_label
                          and time.time() - self.last_fired_time < FIRED_LABEL_DURATION_SECONDS)
-        if showing_fired:
+        if showing_fired and not game_mode:
             cv2.putText(frame, f"FIRED: {self.last_fired_label}", (10, height - 20),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 0), 2)
 

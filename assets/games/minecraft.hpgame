@@ -34,12 +34,17 @@ camera          = key:f5 click
 pause           = key:esc click
 
 [defaults]
-move.forward = closed_fist
-move.back    = open_palm
-move.left    = swipe_left
-move.right   = swipe_right
-attack       = click_left
-action       = click_right
+move.forward = right_closed_fist
+move.back    = right_open_palm
+move.left    = right_swipe_left
+move.right   = right_swipe_right
+jump         = right_swipe_up
+look.left    = left_zone_left
+look.right   = left_zone_right
+look.up      = left_zone_up
+look.down    = left_zone_down
+attack       = right_click_left
+action       = right_click_right
 
 [combos]
 sprint_hit = shift 1s + move.forward 1s, wait 0.2s, attack
