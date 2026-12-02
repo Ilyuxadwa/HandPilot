@@ -1,5 +1,6 @@
 comtypes
 flet
+flet-audio
 mediapipe
 numpy
 opencv-python
