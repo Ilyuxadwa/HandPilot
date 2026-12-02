@@ -8,6 +8,8 @@ import mediapipe as mp
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision as mp_vision
 
+
+
 GESTURE_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task"
 GESTURE_MODEL_PATH = "assets/models/cv/gesture_recognizer.task"
 
@@ -56,6 +58,9 @@ FIRED_LABEL_DURATION_SECONDS = 1.0
 PREVIEW_WINDOW_NAME = "HandPilot Gesture Preview"
 
 
+
+# ---------- Model ----------
+
 def download_gesture_model(logger=None):
     if os.path.exists(GESTURE_MODEL_PATH):
         return
@@ -68,14 +73,28 @@ def download_gesture_model(logger=None):
     urllib.request.urlretrieve(GESTURE_MODEL_URL, GESTURE_MODEL_PATH)
 
 
+
+# ---------- Trackers ----------
+
 class SwipeTracker:
+
+    # ---------- Main ----------
+
     def __init__(self):
         self.history = []
+
+
+    def reset(self):
+        self.history.clear()
+
+
+    # ---------- Tracking ----------
 
     def update(self, x, y, timestamp):
         self.history.append((timestamp, x, y))
         cutoff = timestamp - SWIPE_HISTORY_SECONDS
         self.history = [entry for entry in self.history if entry[0] >= cutoff]
+
 
     def direction(self):
         if len(self.history) < 2:
@@ -95,11 +114,13 @@ class SwipeTracker:
 
         return None
 
+
     def detect_swipe(self):
         direction = self.direction()
         if direction:
             self.history.clear()
         return direction
+
 
     def is_moving(self):
         if len(self.history) < 2:
@@ -109,14 +130,22 @@ class SwipeTracker:
         _, end_x, end_y = self.history[-1]
         return math.hypot(end_x - start_x, end_y - start_y) >= SWIPE_MIN_DISTANCE * SWIPE_MOTION_HOLD_RATIO
 
-    def reset(self):
-        self.history.clear()
-
 
 class AdjustmentTracker:
+
+    # ---------- Main ----------
+
     def __init__(self):
         self.reference_x = None
         self.reference_y = None
+
+
+    def reset(self):
+        self.reference_x = None
+        self.reference_y = None
+
+
+    # ---------- Tracking ----------
 
     def update(self, x, y):
         if self.reference_x is None:
@@ -135,12 +164,14 @@ class AdjustmentTracker:
 
         return None
 
-    def reset(self):
-        self.reference_x = None
-        self.reference_y = None
 
+
+# ---------- Hand state ----------
 
 class HandState:
+
+    # ---------- Main ----------
+
     def __init__(self):
         self.swipe_tracker = SwipeTracker()
         self.adjustment_tracker = AdjustmentTracker()
@@ -162,6 +193,7 @@ class HandState:
         self.off_count = {}
         self.active = set()
 
+
     def clear(self):
         self.swipe_tracker.reset()
         self.adjustment_tracker.reset()
@@ -172,6 +204,9 @@ class HandState:
         self.pointer_state = None
         self.adjustment_gesture = None
         self.cursor_position = None
+
+
+    # ---------- Gesture events ----------
 
     def update(self, landmarks, canned_name, now):
         self.landmarks = landmarks
@@ -230,6 +265,36 @@ class HandState:
 
         return None
 
+
+    def debounce_static_gesture(self, candidate_name, now):
+        if candidate_name is None:
+            self.reset_static_debounce()
+            return None
+
+        if candidate_name == self.pending_static_gesture:
+            self.pending_static_count += 1
+        else:
+            self.pending_static_gesture = candidate_name
+            self.pending_static_count = 1
+
+        confirmed = self.pending_static_count >= STATIC_CONFIRM_FRAMES
+        cooled_down = now - self.last_static_fire_time > STATIC_COOLDOWN_SECONDS
+
+        if confirmed and cooled_down:
+            self.last_static_fire_time = now
+            self.pending_static_count = 0
+            return candidate_name
+
+        return None
+
+
+    def reset_static_debounce(self):
+        self.pending_static_gesture = None
+        self.pending_static_count = 0
+
+
+    # ---------- Active gestures ----------
+
     def current(self, landmarks, canned_name, now):
         raw = set()
 
@@ -255,10 +320,12 @@ class HandState:
         protected = GAME_POSES if self.motion_tracker.is_moving() and not (raw & GAME_POSES) else ()
         return self.stabilize(raw, protected)
 
+
     def missing(self):
         self.motion_tracker.reset()
         self.zone_state = {"x": None, "y": None}
         return self.stabilize(set(), ())
+
 
     def zone_names(self, point):
         offsets = {"x": point.x - ZONE_CENTER_X, "y": point.y - ZONE_CENTER_Y}
@@ -285,6 +352,7 @@ class HandState:
 
         return active
 
+
     def stabilize(self, raw, protected):
         for name in raw:
             self.off_count.pop(name, None)
@@ -309,6 +377,9 @@ class HandState:
 
         return set(self.active)
 
+
+    # ---------- Pointer ----------
+
     def get_pointer_state(self, landmarks):
         index_extended = landmarks[8].y < landmarks[6].y - FINGER_EXTENDED_MARGIN
         middle_extended = landmarks[12].y < landmarks[10].y - FINGER_EXTENDED_MARGIN
@@ -327,6 +398,7 @@ class HandState:
 
         return None
 
+
     def get_cursor_position(self, landmarks):
         index_tip = landmarks[8]
         middle_tip = landmarks[12]
@@ -334,33 +406,14 @@ class HandState:
         cursor_y = min(index_tip.y, middle_tip.y)
         return cursor_x, cursor_y
 
-    def debounce_static_gesture(self, candidate_name, now):
-        if candidate_name is None:
-            self.reset_static_debounce()
-            return None
 
-        if candidate_name == self.pending_static_gesture:
-            self.pending_static_count += 1
-        else:
-            self.pending_static_gesture = candidate_name
-            self.pending_static_count = 1
 
-        confirmed = self.pending_static_count >= STATIC_CONFIRM_FRAMES
-        cooled_down = now - self.last_static_fire_time > STATIC_COOLDOWN_SECONDS
-
-        if confirmed and cooled_down:
-            self.last_static_fire_time = now
-            self.pending_static_count = 0
-            return candidate_name
-
-        return None
-
-    def reset_static_debounce(self):
-        self.pending_static_gesture = None
-        self.pending_static_count = 0
-
+# ---------- Detector ----------
 
 class GestureDetector:
+
+    # ---------- Main ----------
+
     def __init__(self, logger=None):
         self.logger = logger
         download_gesture_model(logger)
@@ -381,6 +434,33 @@ class GestureDetector:
         self.cursor_positions = {}
         self.last_fired_label = None
         self.last_fired_time = 0.0
+
+
+    def close(self):
+        self.recognizer.close()
+
+        if self.capture:
+            self.capture.release()
+            self.capture = None
+
+        cv2.destroyAllWindows()
+
+
+    # ---------- Camera ----------
+
+    def open_camera(self, camera_index=0):
+        self.capture = cv2.VideoCapture(camera_index)
+        return self.capture.isOpened()
+
+
+    def read_frame(self):
+        success, frame = self.capture.read()
+        if not success:
+            return None
+        return cv2.flip(frame, 1)
+
+
+    # ---------- Processing ----------
 
     def process_frame(self, frame):
         rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -424,19 +504,25 @@ class GestureDetector:
 
         return events
 
+
+    # ---------- Hand assignment ----------
+
     def top_category(self, categories_per_hand, index):
         if index < len(categories_per_hand) and categories_per_hand[index]:
             category = categories_per_hand[index][0]
             return category.category_name, category.score
         return None, 0.0
 
+
     def remembered(self, hand, now):
         seen = self.last_seen[hand]
         return seen is not None and now - seen[2] <= HAND_MEMORY_SECONDS
 
+
     def distance_to(self, hand, wrist):
         seen = self.last_seen[hand]
         return math.hypot(wrist.x - seen[0], wrist.y - seen[1])
+
 
     def assign_hands(self, result, now):
         entries = []
@@ -473,6 +559,7 @@ class GestureDetector:
 
         return {hand: (landmarks, canned_name)}
 
+
     def nearest_remembered_hand(self, wrist, now):
         best_hand, best_distance = None, HAND_CONTINUITY_DISTANCE
         for hand in HAND_NAMES:
@@ -483,6 +570,7 @@ class GestureDetector:
                 best_hand, best_distance = hand, distance
         return best_hand
 
+
     def hand_from_label(self, label, score, wrist):
         if label and label.lower() in HAND_NAMES and score >= HANDEDNESS_MIN_SCORE:
             hand = label.lower()
@@ -492,15 +580,8 @@ class GestureDetector:
 
         return "left" if wrist.x < 0.5 else "right"
 
-    def open_camera(self, camera_index=0):
-        self.capture = cv2.VideoCapture(camera_index)
-        return self.capture.isOpened()
 
-    def read_frame(self):
-        success, frame = self.capture.read()
-        if not success:
-            return None
-        return cv2.flip(frame, 1)
+    # ---------- Preview ----------
 
     def render_preview(self, frame, active_region, game_mode=False):
         height, width = frame.shape[:2]
@@ -559,6 +640,7 @@ class GestureDetector:
         cv2.imshow(PREVIEW_WINDOW_NAME, frame)
         return cv2.waitKey(1) & 0xFF != ord("q")
 
+
     def draw_landmarks(self, frame, landmarks, color):
         height, width = frame.shape[:2]
         points = [(int(landmark.x * width), int(landmark.y * height)) for landmark in landmarks]
@@ -570,12 +652,3 @@ class GestureDetector:
             cv2.circle(frame, point, 4, (0, 0, 255), -1)
 
         return frame
-
-    def close(self):
-        self.recognizer.close()
-
-        if self.capture:
-            self.capture.release()
-            self.capture = None
-
-        cv2.destroyAllWindows()

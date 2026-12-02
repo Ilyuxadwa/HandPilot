@@ -12,8 +12,8 @@ Guidance for Claude Code when working on projects. Follow these conventions for 
 │   ├── main.py         # Runtime context + main logic
 │   ├── utils.py        # Config loading and shared helper functions
 │   └── <feature>.py    # One module per feature/domain (controllers, parsers, detectors, ...)
-├── assets/             # Static, non-code resources (never edited by code at runtime)
-├── config/             # JSON (or other) configuration files, user-editable data
+├── assets/             # All app assets: sounds, models, user content (e.g. game profiles); may be written at runtime
+├── config/             # App configuration/specification: icons, messages, phrases, mappings, tunables
 │   └── *.json or *.txt
 ├── requirements.txt    # Python dependencies (pinned where it matters)
 ├── README.md
@@ -24,8 +24,10 @@ Guidance for Claude Code when working on projects. Follow these conventions for 
 
 Rules:
 - **Code goes in `scripts/` only.** Do not put `.py` files in the project root.
-- **Resources go in `assets/`**, grouped in subfolders by type. Do not hardcode large data inside code.
-- **Settings/mappings go in `config/`** as files (prefer JSON), not as constants scattered across code.
+- **Assets go in `assets/`**, grouped in subfolders by type: sounds, models, images, and content the app or
+  user creates (e.g. game profiles, downloaded models). Code may read and write here. Do not hardcode large data inside code.
+- **App configuration goes in `config/`** as files (prefer JSON): the app's own specification such as icons,
+  emojis, messages, phrases, name-to-file mappings and tunable values. Not constants scattered across code.
 - The app is run from the **project root**, so all paths are relative to root:
   `"config/icons.json"`, `"assets/sounds/ok.mp3"` (not `"../config/..."`).
 - Modules inside `scripts/` import each other **by plain module name**
@@ -71,7 +73,7 @@ Lower layers never import upper layers.
 ## Conventions
 
 - **Config over code:** new tunable values (names, mappings, messages, thresholds) go to `config/*.json` and are read via `utils.py`.
-- **Assets are read-only data:** add new resources under the proper `assets/<type>/` folder and reference them by relative path.
+- **Assets:** add new resources under the proper `assets/<type>/` folder and reference them by relative path. Code may create or update files there (e.g. downloaded models, user content).
 - **Naming:** files and functions `snake_case`, classes `PascalCase`, constants `UPPER_SNAKE_CASE`. Config keys are descriptive and kebab- or snake-case consistently within a file.
 - **Encoding:** open text/JSON files with `encoding="utf-8"`.
 - **Dependencies:** when adding a library, add it to `requirements.txt` in the same change.

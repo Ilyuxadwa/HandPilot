@@ -4,6 +4,7 @@ from time import sleep
 
 import utils
 from game_profiler import GameProfiler
+from game_parser import parse_hpgame
 from controllers import WakeWordController, VoiceCommandController, CommandController, GestureController, GestureCommandController, GameProfilerController
 
 
@@ -17,10 +18,13 @@ profilers: dict[str, GameProfiler] = {}
 
 
 
+# ---------- Voice callbacks ----------
+
 def on_wake_word_detected(name, score):
     wake_controller.stop()
     audio_controller.play("waiting")
     voice_controller.start()
+
 
 def voice_command(parts):
     if parts == -1:
@@ -38,7 +42,7 @@ def voice_command(parts):
             audio_controller.play(utils.choose_sound("unknown"))
         elif execution == -1:
             audio_controller.play("wrong")
-        elif execution == -2: 
+        elif execution == -2:
             disable_gestures_controls()
         elif execution == 2:
             enable_gestures_controls()
@@ -50,6 +54,8 @@ def voice_command(parts):
 
 
 
+# ---------- Controllers ----------
+
 wake_controller = WakeWordController(logger, on_wake_word_detected)
 voice_controller = VoiceCommandController(logger, voice_command)
 profiler_controller = GameProfilerController()
@@ -59,50 +65,30 @@ gesture_controller = GestureController(logger, gesture_command_controller, profi
 
 
 
+# ---------- Startup ----------
+
+def load_profilers():
+    loaded = {}
+    for path in utils.game_files():
+        profiler = GameProfiler(parse_hpgame(path))
+        loaded[profiler.profile.name] = profiler
+    return loaded
+
+
 async def start(app):
     global audio_controller
     global profilers
-    profilers = utils.get_games()
+    profilers = load_profilers()
     audio_controller = AudioController(app.page)
     audio_controller.set_volume(0.5)
-    audio_controller.add_sound("ok", "misc/ok.mp3")
-    audio_controller.add_sound("wrong", "misc/wrong.mp3")
-    audio_controller.add_sound("waiting", "misc/waiting.mp3")
-
-    audio_controller.add_sound("hey_help", "english/hey_help.mp3")
-    audio_controller.add_sound("greetings", "english/greetings.mp3")
-    audio_controller.add_sound("nice_to_meet", "english/nice_to_meet.mp3")
-
-    audio_controller.add_sound("see_you", "english/see_you.mp3")
-    audio_controller.add_sound("goodbye", "english/goodbye.mp3")
-    audio_controller.add_sound("bye_now", "english/bye_now.mp3")
-
-    audio_controller.add_sound("helper", "english/helper.mp3")
-    audio_controller.add_sound("assistant", "english/assistant.mp3")
-    audio_controller.add_sound("handy", "english/handy.mp3")
-
-    audio_controller.add_sound("youre_welcome", "english/youre_welcome.mp3")
-    audio_controller.add_sound("no_problem", "english/no_problem.mp3")
-    audio_controller.add_sound("thats_my_job", "english/thats_my_job.mp3")
-
-    audio_controller.add_sound("you_may_ask", "english/you_may_ask.mp3")
-    audio_controller.add_sound("i_can_help", "english/i_can_help.mp3")
-
-    audio_controller.add_sound("awesome", "english/awesome.mp3")
-    audio_controller.add_sound("fine", "english/fine.mp3")
-    audio_controller.add_sound("best", "english/best.mp3")
-    
-    audio_controller.add_sound("done", "english/done.mp3")
-    audio_controller.add_sound("sure", "english/sure.mp3")
-    audio_controller.add_sound("your_wish", "english/your_wish.mp3")
-
-    audio_controller.add_sound("unrecognised", "english/unrecognised_command.mp3")
-    audio_controller.add_sound("not_understand", "english/not_understand.mp3")
-
-    audio_controller.add_sound("gestures_on", "english/gesture_control_on.mp3")
-    audio_controller.add_sound("gestures_off", "english/gesture_control_off.mp3")
+    for name, src in utils.sound_files.items():
+        audio_controller.add_sound(name, src)
 
     audio_controller.on_ready(lambda: app.navigate("main_page"))
+
+
+
+# ---------- Toggles ----------
 
 def disable_voice_helper():
     global voice_toggle
@@ -112,6 +98,7 @@ def disable_voice_helper():
         voice_toggle.update()
         audio_controller.play(utils.choose_sound("farewell"))
 
+
 def enable_gestures_controls():
     global gesture_toggle
     if not gesture_toggle.value:
@@ -119,6 +106,7 @@ def enable_gestures_controls():
         gesture_toggle.value = True
         gesture_toggle.update()
         audio_controller.play("gestures_on")
+
 
 def disable_gestures_controls():
     global gesture_toggle
@@ -128,6 +116,7 @@ def disable_gestures_controls():
         gesture_toggle.update()
         audio_controller.play("gestures_off")
 
+
 def toggle_voice_helper(state):
     if state:
         wake_controller.start()
@@ -136,6 +125,7 @@ def toggle_voice_helper(state):
         wake_controller.stop()
         audio_controller.play(utils.choose_sound("farewell"))
 
+
 def toggle_gestures_controls(state):
     if state:
         gesture_controller.start()
@@ -143,6 +133,7 @@ def toggle_gestures_controls(state):
     else:
         gesture_controller.stop()
         audio_controller.play("gestures_off")
+
 
 def toggle_game_profiler(name, enabled):
     profiler = profilers[name]

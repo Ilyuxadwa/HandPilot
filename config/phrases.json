@@ -1,0 +1,18 @@
+{
+    "match_threshold": 70,
+
+    "special": {
+        "greetings": ["hello", "hi", "hi there", "hey", "hey there", "good morning", "good afternoon", "good evening"],
+        "farewell": ["bye", "goodbye", "see you", "see you later", "talk to you later"],
+        "thanks": ["thank you", "thanks", "cheers"],
+        "identity": ["who are you", "what are you", "what's your name"],
+        "capabilities": ["what can you do", "what can you help with", "help me", "what commands do you know"],
+        "how_are_you": ["how are you", "how's it going", "how are you doing"]
+    },
+
+    "control": {
+        "enable_gestures": ["enable gestures", "turn on gestures", "start gestures", "gestures on"],
+        "disable_gestures": ["disable gestures", "turn off gestures", "stop gestures", "gestures off"],
+        "disable_voice": ["disable voice", "turn off voice", "stop listening", "voice off", "disable voice control"]
+    }
+}

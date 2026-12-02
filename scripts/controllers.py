@@ -1,25 +1,39 @@
 from rapidfuzz import fuzz
 import threading
-import time
-import cv2
 import re
 
 from gesture_detection import GestureDetector
 from wake_word import WakeWordListener
-from game_profiler import GameProfiler
 from listener import CommandListener
-from game_parser import parse_hpgame
-from pathlib import Path
 import gesture_commands
 import commands
+import utils
 
+
+
+# Result codes returned to main.voice_command for control phrases
+CONTROL_CODES = {
+    "enable_gestures": 2,
+    "disable_gestures": -2,
+    "disable_voice": -3,
+}
+
+
+
+# ---------- Voice controllers ----------
 
 class WakeWordController:
+
+    # ---------- Main ----------
+
     def __init__(self, logger, callback):
         self.logger = logger
         self.callback = callback
         self.listener = WakeWordListener(on_detected=self.handle_detected)
         self.thread: threading.Thread | None = None
+
+
+    # ---------- Control ----------
 
     def start(self):
         if self.thread and self.thread.is_alive():
@@ -31,8 +45,12 @@ class WakeWordController:
         self.thread = threading.Thread(target=self.listener.listen, daemon=True)
         self.thread.start()
 
+
     def stop(self):
         self.listener.stop()
+
+
+    # ---------- Events ----------
 
     def handle_detected(self, name: str, score: float):
         if self.logger:
@@ -41,13 +59,20 @@ class WakeWordController:
 
 
 class VoiceCommandController:
+
+    # ---------- Main ----------
+
     def __init__(self, logger, function):
         self.logger = logger
         self.function = function
         self.listener = CommandListener()
 
+
+    # ---------- Control ----------
+
     def start(self, *_args):
         threading.Thread(target=self.listen, daemon=True).start()
+
 
     def listen(self):
         text = self.listener.listen_for_command()
@@ -58,45 +83,35 @@ class VoiceCommandController:
 
 
 
+# ---------- Command controller ----------
+
 class CommandController:
-    MATCH_THRESHOLD = 70
 
-    SPECIAL_PHRASES = {
-        "greetings": ["hello", "hi", "hi there", "hey", "hey there",
-                     "good morning", "good afternoon", "good evening"],
-        "farewell": ["bye", "goodbye", "see you", "see you later",
-                     "talk to you later"],
-        "thanks": ["thank you", "thanks", "cheers"],
-        "identity": ["who are you", "what are you", "what's your name"],
-        "capabilities": ["what can you do", "what can you help with",
-                          "help me", "what commands do you know"],
-        "how_are_you": ["how are you", "how's it going", "how are you doing"],
-    }
-
-    CONTROL_PHRASES = {
-        2: ["enable gestures", "turn on gestures", "start gestures", "gestures on"],
-        -2: ["disable gestures", "turn off gestures", "stop gestures", "gestures off"],
-        -3: ["disable voice", "turn off voice", "stop listening", "voice off",
-             "disable voice control"],
-    }
+    # ---------- Main ----------
 
     def __init__(self, logger, game_controller=None):
         self.logger = logger
         self.commands = commands.COMMANDS
         self.game_controller = game_controller
+        self.match_threshold = utils.phrases["match_threshold"]
+
         self.phrase_to_intent = {
             phrase: intent
-            for intent, phrases in self.SPECIAL_PHRASES.items()
-            for phrase in phrases
+            for intent, phrase_list in utils.phrases["special"].items()
+            for phrase in phrase_list
         }
         self.phrase_to_control = {
-            phrase: code
-            for code, phrases in self.CONTROL_PHRASES.items()
-            for phrase in phrases
+            phrase: CONTROL_CODES[name]
+            for name, phrase_list in utils.phrases["control"].items()
+            for phrase in phrase_list
         }
+
+
+    # ---------- Matching ----------
 
     def command_names(self):
         return list(self.commands.keys())
+
 
     def game_action_names(self):
         names = set()
@@ -105,6 +120,7 @@ class CommandController:
                 for key in profiler.profile.bindings:
                     names.add(key.split(".", 1)[0])
         return names
+
 
     def best_match(self, parts, candidates):
         best_key, best_score, words_consumed = None, 0, 0
@@ -118,6 +134,7 @@ class CommandController:
                 best_key, best_score, words_consumed = key, score, word_count
         return best_key, best_score, words_consumed
 
+
     def parse_duration(self, parts):
         if not parts:
             return None
@@ -130,6 +147,9 @@ class CommandController:
             return f"{number}s"
         return joined
 
+
+    # ---------- Execution ----------
+
     def execute(self, parts):
         if not parts:
             return -1
@@ -139,17 +159,17 @@ class CommandController:
         cmd_name, cmd_score, cmd_len = self.best_match(parts, self.commands)
         action_name, action_score, action_len = self.best_match(parts, self.game_action_names())
 
-        if (control_score >= self.MATCH_THRESHOLD and control_score >= phrase_score
+        if (control_score >= self.match_threshold and control_score >= phrase_score
                 and control_score >= action_score and control_score >= cmd_score):
             return self.phrase_to_control[control_key]
 
-        if phrase_score >= self.MATCH_THRESHOLD and phrase_score >= cmd_score and phrase_score >= action_score:
+        if phrase_score >= self.match_threshold and phrase_score >= cmd_score and phrase_score >= action_score:
             intent = self.phrase_to_intent[phrase_key]
             if self.logger:
                 self.logger.info(f"Matched phrase '{phrase_key}' -> {intent} (score={phrase_score:.0f})")
             return intent
 
-        if action_name and action_score >= self.MATCH_THRESHOLD and action_score >= cmd_score:
+        if action_name and action_score >= self.match_threshold and action_score >= cmd_score:
             remainder = parts[action_len:]
             argument = remainder[0] if remainder else None
             duration = self.parse_duration(remainder[1:]) if len(remainder) > 1 else None
@@ -158,7 +178,7 @@ class CommandController:
             self.game_controller.action(action_name, argument, duration)
             return 1
 
-        if not cmd_name or cmd_score < self.MATCH_THRESHOLD:
+        if not cmd_name or cmd_score < self.match_threshold:
             if self.logger:
                 self.logger.info(f"No confident match for '{' '.join(parts)}'")
             return 0
@@ -171,20 +191,30 @@ class CommandController:
 
 
 
+# ---------- Gesture controllers ----------
+
 class GestureController:
+
+    # ---------- Main ----------
+
     def __init__(self, logger, gesture_command_controller, game_callback=None, show_preview=False):
         self.logger = logger
         self.gesture_command_controller = gesture_command_controller
         self.game_callback = game_callback
         self.show_preview = show_preview
+
         self.game_mode = False
         self.running = False
         self.thread = None
         self.detector = None
 
+
+    # ---------- Control ----------
+
     def set_game_mode(self, enabled):
         self.game_mode = enabled
         self.gesture_command_controller.set_mode("gaming" if enabled else "standard")
+
 
     def start(self):
         if self.running:
@@ -193,6 +223,7 @@ class GestureController:
         self.running = True
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
+
 
     def stop(self):
         self.running = False
@@ -203,6 +234,9 @@ class GestureController:
         if self.detector:
             self.detector.close()
             self.detector = None
+
+
+    # ---------- Loop ----------
 
     def run(self):
         self.detector = GestureDetector(logger=self.logger)
@@ -247,53 +281,63 @@ class GestureController:
         self.detector = None
 
 
-
-
 class GestureCommandController:
+
+    # ---------- Main ----------
+
     MODES = {
         "standard": gesture_commands.STANDARD_GESTURE_COMMANDS,
         "gaming": gesture_commands.GAMING_GESTURE_COMMANDS,
     }
- 
+
+
     def __init__(self, logger):
         self.logger = logger
         self.mode = "standard"
- 
+
+
+    # ---------- Control ----------
+
     def set_mode(self, mode):
         if mode not in self.MODES:
             if self.logger:
                 self.logger.error(f"Unknown gesture mode: {mode}")
             return
- 
+
         self.mode = mode
         gesture_commands.reset_mouse_smoothing()
- 
+
         if self.logger:
             self.logger.info(f"Gesture control mode set to: {mode}")
- 
+
+
+    # ---------- Handling ----------
+
     def handle_gesture(self, hand, gesture_name):
-        commands = self.MODES[self.mode]
-        action = commands.get(f"{hand}_{gesture_name}") or commands.get(gesture_name)
- 
+        mode_commands = self.MODES[self.mode]
+        action = mode_commands.get(f"{hand}_{gesture_name}") or mode_commands.get(gesture_name)
+
         if not action:
             if self.logger:
                 self.logger.info(f"No action bound to gesture '{hand}_{gesture_name}' in mode '{self.mode}'")
             return
- 
+
         if self.logger:
             self.logger.info(f"Executing gesture action: {hand}_{gesture_name} (mode={self.mode})")
         action()
- 
+
+
     def handle_move(self, positions):
         if self.mode != "standard":
             return
- 
+
         for hand in gesture_commands.CURSOR_HAND_PRIORITY:
             if hand in positions:
                 x, y = positions[hand]
                 gesture_commands.move_mouse(x, y)
                 return
- 
+
+
     def get_active_region(self):
         return (
             gesture_commands.ACTIVE_REGION_X_MIN,
@@ -304,16 +348,24 @@ class GestureCommandController:
 
 
 
+# ---------- Game controllers ----------
 
 class GameProfilerController:
+
+    # ---------- Main ----------
+
     def __init__(self):
         self.profilers = []
         self.triggered = {}
+
+
+    # ---------- Profilers ----------
 
     def add(self, profiler):
         if profiler not in self.profilers:
             profiler.start()
             self.profilers.append(profiler)
+
 
     def remove(self, profiler):
         if profiler in self.profilers:
@@ -321,9 +373,13 @@ class GameProfilerController:
             self.profilers.remove(profiler)
             self.triggered.pop(profiler, None)
 
+
+    # ---------- Actions ----------
+
     def action(self, name, argument=None, duration=None):
         for profiler in self.profilers:
             profiler.action(name, argument, duration)
+
 
     def triggered_keys(self, profiler, active):
         gestures = set()
@@ -335,6 +391,7 @@ class GameProfilerController:
                     gestures.add(f"{hand}_swipe")
                     gestures.add("swipe")
         return {key for key, assigned in profiler.get_keys().items() if assigned.lower() in gestures}
+
 
     def update(self, active):
         for profiler in list(self.profilers):
@@ -348,9 +405,11 @@ class GameProfilerController:
                 profiler.end(name, argument or None)
             self.triggered[profiler] = wanted
 
+
     def release(self, name, argument=None):
         for profiler in self.profilers:
             profiler.release(name, argument)
+
 
     def release_all(self):
         for profiler in self.profilers:

@@ -5,6 +5,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+
+
 GAMEPAD_BUTTONS = {
     "a": "A", "b": "B", "x": "X", "y": "Y",
     "lb": "LEFT_SHOULDER", "rb": "RIGHT_SHOULDER",
@@ -24,13 +26,22 @@ DEFAULT_SETTINGS = {
 }
 
 
+
+# ---------- Data types ----------
+
 @dataclass(frozen=True)
 class Binding:
+
+    # ---------- Fields ----------
+
     kind: str
     target: str
     sign: int = 0
     mode: str = "click"
     force: float = 1.0
+
+
+    # ---------- Properties ----------
 
     @property
     def analog(self) -> bool:
@@ -39,12 +50,18 @@ class Binding:
 
 @dataclass(frozen=True)
 class Step:
+
+    # ---------- Fields ----------
+
     wait: str | None = None
     actions: tuple[tuple[str, str | None], ...] = ()
 
 
 @dataclass
 class GameProfile:
+
+    # ---------- Fields ----------
+
     name: str
     controls: str
     path: Path
@@ -53,10 +70,16 @@ class GameProfile:
     defaults: dict[str, str] = field(default_factory=dict)
     combos: dict[str, list[Step]] = field(default_factory=dict)
 
+
+    # ---------- Properties ----------
+
     @property
     def needs_mouse_ticker(self) -> bool:
         return any(binding.kind == "mouse_axis" for binding in self.bindings.values())
 
+
+
+# ---------- Parsers ----------
 
 def parse_binding(text: str) -> Binding:
     tokens = text.split()

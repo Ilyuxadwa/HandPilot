@@ -14,22 +14,20 @@ from urllib.parse import quote_plus
 from rapidfuzz import fuzz, process
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 
+import utils
 
-APP_ALIASES = {
-    "browser": "chrome",
-}
 
-FUZZY_THRESHOLD = 70
-SCREENSHOT_DIR = "screenshots"
 
-COMMON_FOLDERS = {
-    "downloads": "Downloads",
-    "documents": "Documents",
-    "desktop": "Desktop",
-    "pictures": "Pictures",
-    "music": "Music",
-    "videos": "Videos",
-}
+APP_ALIASES = utils.commands_config["app_aliases"]
+FUZZY_THRESHOLD = utils.commands_config["fuzzy_threshold"]
+SCREENSHOT_DIR = utils.commands_config["screenshot_dir"]
+COMMON_FOLDERS = utils.commands_config["common_folders"]
+
+shortcut_index = None
+
+
+
+# ---------- Shared helpers ----------
 
 def parse_number(args):
     if not args:
@@ -44,9 +42,8 @@ def parse_number(args):
         return None
 
 
-shortcut_index = None
 
-
+# ---------- Apps and web ----------
 
 def build_shortcut_index():
     global shortcut_index
@@ -137,6 +134,8 @@ def search(args):
 
 
 
+# ---------- Audio and media ----------
+
 def get_volume_interface():
     devices = AudioUtilities.GetSpeakers()
     interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
@@ -197,6 +196,29 @@ def media_previous(args):
     print("[commands] Media previous track")
 
 
+def mic_mute(args):
+    try:
+        mic = AudioUtilities.GetMicrophone()
+        interface = mic.EndpointVolume
+        interface.SetMute(1, None)
+        print("[commands] Microphone muted")
+    except AttributeError:
+        print("[commands] Microphone control not supported by this pycaw version")
+
+
+def mic_unmute(args):
+    try:
+        mic = AudioUtilities.GetMicrophone()
+        interface = mic.EndpointVolume
+        interface.SetMute(0, None)
+        print("[commands] Microphone unmuted")
+    except AttributeError:
+        print("[commands] Microphone control not supported by this pycaw version")
+
+
+
+# ---------- Screen ----------
+
 def screenshot(args):
     mode = args[0].lower() if args else "full"
     os.makedirs(SCREENSHOT_DIR, exist_ok=True)
@@ -241,86 +263,6 @@ def switch_mode(args):
         SMTO_ABORTIFHUNG, 100, None
     )
     print(f"[commands] Switched to {mode} mode")
-
-
-def create_folder(args):
-    if not args:
-        print("[commands] create folder needs a name")
-        return
-    name = " ".join(args)
-    path = name if os.path.isabs(name) else os.path.join(os.path.expanduser("~"), "Desktop", name)
-    os.makedirs(path, exist_ok=True)
-    print(f"[commands] Created folder: {path}")
-
-
-def create_file(args):
-    if not args:
-        print("[commands] create file needs a name")
-        return
-    name = " ".join(args)
-    path = name if os.path.isabs(name) else os.path.join(os.path.expanduser("~"), "Desktop", name)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path, "a").close()
-    print(f"[commands] Created file: {path}")
-
-
-def open_folder(args):
-    if not args:
-        print("[commands] open folder needs a name or path")
-        return
-    name = " ".join(args)
-    if os.path.isabs(name) or os.path.exists(name):
-        path = name
-    else:
-        folder = COMMON_FOLDERS.get(name.lower())
-        path = os.path.join(os.path.expanduser("~"), folder) if folder else os.path.join(os.path.expanduser("~"), "Desktop", name)
-
-    if not os.path.exists(path):
-        print(f"[commands] Folder not found: {path}")
-        return
-    os.startfile(path)
-    print(f"[commands] Opened folder: {path}")
-
-
-def snap_left(args):
-    import keyboard
-    keyboard.send("windows+left")
-    print("[commands] Snapped active window left")
-
-
-def snap_right(args):
-    import keyboard
-    keyboard.send("windows+right")
-    print("[commands] Snapped active window right")
-
-
-def mic_mute(args):
-    try:
-        mic = AudioUtilities.GetMicrophone()
-        interface = mic.EndpointVolume
-        interface.SetMute(1, None)
-        print("[commands] Microphone muted")
-    except AttributeError:
-        print("[commands] Microphone control not supported by this pycaw version")
-
-
-def mic_unmute(args):
-    try:
-        mic = AudioUtilities.GetMicrophone()
-        interface = mic.EndpointVolume
-        interface.SetMute(0, None)
-        print("[commands] Microphone unmuted")
-    except AttributeError:
-        print("[commands] Microphone control not supported by this pycaw version")
-
-
-def type_text(args):
-    if not args:
-        return
-    import keyboard
-    text = " ".join(args)
-    keyboard.write(text)
-    print(f"[commands] Typed: {text}")
 
 
 def get_brightness_objects():
@@ -370,6 +312,88 @@ def brightness_down(args):
     adjust_brightness(-step)
 
 
+
+# ---------- Files and folders ----------
+
+def create_folder(args):
+    if not args:
+        print("[commands] create folder needs a name")
+        return
+    name = " ".join(args)
+    path = name if os.path.isabs(name) else os.path.join(os.path.expanduser("~"), "Desktop", name)
+    os.makedirs(path, exist_ok=True)
+    print(f"[commands] Created folder: {path}")
+
+
+def create_file(args):
+    if not args:
+        print("[commands] create file needs a name")
+        return
+    name = " ".join(args)
+    path = name if os.path.isabs(name) else os.path.join(os.path.expanduser("~"), "Desktop", name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "a", encoding="utf-8").close()
+    print(f"[commands] Created file: {path}")
+
+
+def open_folder(args):
+    if not args:
+        print("[commands] open folder needs a name or path")
+        return
+    name = " ".join(args)
+    if os.path.isabs(name) or os.path.exists(name):
+        path = name
+    else:
+        folder = COMMON_FOLDERS.get(name.lower())
+        path = os.path.join(os.path.expanduser("~"), folder) if folder else os.path.join(os.path.expanduser("~"), "Desktop", name)
+
+    if not os.path.exists(path):
+        print(f"[commands] Folder not found: {path}")
+        return
+    os.startfile(path)
+    print(f"[commands] Opened folder: {path}")
+
+
+
+# ---------- Windows and input ----------
+
+def snap_left(args):
+    import keyboard
+    keyboard.send("windows+left")
+    print("[commands] Snapped active window left")
+
+
+def snap_right(args):
+    import keyboard
+    keyboard.send("windows+right")
+    print("[commands] Snapped active window right")
+
+
+def show_desktop(args):
+    import keyboard
+    keyboard.send("windows+d")
+    print("[commands] Toggled show desktop")
+
+
+def close_active_window(args):
+    WM_CLOSE = 0x0010
+    hwnd = ctypes.windll.user32.GetForegroundWindow()
+    ctypes.windll.user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+    print("[commands] Closed active window")
+
+
+def type_text(args):
+    if not args:
+        return
+    import keyboard
+    text = " ".join(args)
+    keyboard.write(text)
+    print(f"[commands] Typed: {text}")
+
+
+
+# ---------- System ----------
+
 def lock_pc(args):
     ctypes.windll.user32.LockWorkStation()
     print("[commands] Locked workstation")
@@ -395,19 +419,6 @@ def cancel_shutdown(args):
     print("[commands] Cancelled pending shutdown/restart")
 
 
-def show_desktop(args):
-    import keyboard
-    keyboard.send("windows+d")
-    print("[commands] Toggled show desktop")
-
-
-def close_active_window(args):
-    WM_CLOSE = 0x0010
-    hwnd = ctypes.windll.user32.GetForegroundWindow()
-    ctypes.windll.user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
-    print("[commands] Closed active window")
-
-
 def empty_recycle_bin(args):
     SHERB_NOCONFIRMATION = 0x00000001
     SHERB_NOPROGRESSUI = 0x00000002
@@ -418,6 +429,9 @@ def empty_recycle_bin(args):
     )
     print("[commands] Emptied recycle bin")
 
+
+
+# ---------- Command registry ----------
 
 COMMANDS = {
     "open": open_app,

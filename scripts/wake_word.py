@@ -1,11 +1,12 @@
 import queue
 import time
-from pathlib import Path
 from typing import Callable, Optional
 
 import numpy as np
 import sounddevice as sd
 from openwakeword.model import Model
+
+
 
 SAMPLE_RATE = 16000
 FRAME_SAMPLES = 1280
@@ -17,7 +18,12 @@ FLUSH_SECONDS = 2.0
 WAKEWORD_MODEL_PATHS = ["assets/models/wakeword/handy.onnx"]
 
 
+
+# ---------- Listener ----------
+
 class WakeWordListener:
+
+    # ---------- Main ----------
 
     def __init__(
         self,
@@ -43,25 +49,8 @@ class WakeWordListener:
         self.audio_q: "queue.Queue[np.ndarray]" = queue.Queue()
         self.running = False
 
-    def audio_callback(self, indata, frames, time_info, status):
-        if status:
-            print(f"Mic status: {status}")
-        pcm16 = (indata[:, 0] * 32767).astype(np.int16)
-        self.audio_q.put(pcm16)
 
-
-    def flush(self):
-        self.model.reset()
-        silence = np.zeros(FRAME_SAMPLES, dtype=np.int16)
-        for i in range(int(FLUSH_SECONDS * SAMPLE_RATE / FRAME_SAMPLES)):
-            self.model.predict(silence)
-        self.model.reset()
-
-        while True:
-            try:
-                self.audio_q.get_nowait()
-            except queue.Empty:
-                break
+    # ---------- Control ----------
 
     def listen(self):
         self.running = True
@@ -93,5 +82,29 @@ class WakeWordListener:
                         self.on_detected(name, score)
                         break
 
+
     def stop(self):
         self.running = False
+
+
+    # ---------- Audio ----------
+
+    def audio_callback(self, indata, frames, time_info, status):
+        if status:
+            print(f"Mic status: {status}")
+        pcm16 = (indata[:, 0] * 32767).astype(np.int16)
+        self.audio_q.put(pcm16)
+
+
+    def flush(self):
+        self.model.reset()
+        silence = np.zeros(FRAME_SAMPLES, dtype=np.int16)
+        for i in range(int(FLUSH_SECONDS * SAMPLE_RATE / FRAME_SAMPLES)):
+            self.model.predict(silence)
+        self.model.reset()
+
+        while True:
+            try:
+                self.audio_q.get_nowait()
+            except queue.Empty:
+                break

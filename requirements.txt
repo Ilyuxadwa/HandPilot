@@ -19,3 +19,4 @@ pywin32
 vgamepad
 WMI
 word2number
+../UnifiedUI

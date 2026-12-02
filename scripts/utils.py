@@ -3,26 +3,33 @@ import random
 import json
 import os
 
-from game_profiler import GameProfiler
-from game_parser import parse_hpgame
+
+
+GAMES_DIR = "assets/games"
+GAME_EXTENSION = ".hpgame"
 
 
 
-with open("config/icons.json", "r", encoding="utf-8") as f:
-    icon_map = json.load(f)
+# ---------- Config loading ----------
 
-with open("config/welcome_messages.json", "r", encoding="utf-8") as f:
-    welcome_messages = json.load(f)
+def load_config(name: str):
+    with open(f"config/{name}", "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+icon_map = load_config("icons.json")
+welcome_messages = load_config("welcome_messages.json")
+sound_map = load_config("sounds.json")
+sound_files = load_config("sound_files.json")
+phrases = load_config("phrases.json")
+commands_config = load_config("commands.json")
 
 
 
-def get_games():
-    profilers = {}
-    for file_name in sorted(os.listdir("assets/games")):
-        if file_name.lower().endswith(".hpgame"):
-            profiler = GameProfiler(parse_hpgame(os.path.join("assets/games", file_name)))
-            profilers[profiler.profile.name] = profiler
-    return profilers
+# ---------- Lookups ----------
+
+def game_files():
+    return [os.path.join(GAMES_DIR, file_name) for file_name in sorted(os.listdir(GAMES_DIR)) if file_name.lower().endswith(GAME_EXTENSION)]
 
 
 def icon(name: str):
@@ -34,13 +41,13 @@ def icon(name: str):
         raise AttributeError(f"ft.Icons has no attribute '{icon_key}'")
     return icon_value
 
+
 def welcome_message():
     msg = random.choice(list(welcome_messages))
-    return icon("welcome-"+welcome_messages.get(msg)), msg
+    return icon("welcome-" + welcome_messages.get(msg)), msg
+
 
 def choose_sound(name: str):
-    with open("config/sounds.json", "r", encoding="utf-8") as f:
-        sound_map = json.load(f)
     sound_list = sound_map.get(name)
     if not sound_list:
         raise KeyError(f"No sounds mapped for '{name}'")

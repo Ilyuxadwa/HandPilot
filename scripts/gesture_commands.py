@@ -3,6 +3,8 @@ import screen_brightness_control as sbc
 
 from commands import volume_up, volume_down
 
+
+
 pyautogui.FAILSAFE = True
 
 ACTIVE_REGION_X_MIN = 0.15
@@ -14,12 +16,16 @@ SCREEN_EDGE_MARGIN_PX = 2
 
 CURSOR_HAND_PRIORITY = ("right", "left")
 
-smoothed_x = None
-smoothed_y = None
 SMOOTHING_FACTOR = 0.5
 
 BRIGHTNESS_STEP_PERCENT = 5
 
+smoothed_x = None
+smoothed_y = None
+
+
+
+# ---------- Mouse ----------
 
 def remap_to_range(value, in_min, in_max, out_min, out_max):
     clamped = max(in_min, min(in_max, value))
@@ -65,6 +71,9 @@ def click_right():
     print("[gesture_commands] Right click")
 
 
+
+# ---------- Volume and brightness ----------
+
 def volume_up_step():
     volume_up([])
 
@@ -89,6 +98,9 @@ def brightness_down_step():
         print(f"[gesture_commands] Could not adjust brightness: {e}")
 
 
+
+# ---------- Gesture maps ----------
+
 STANDARD_GESTURE_COMMANDS = {
     "click_left": click_left,
     "click_right": click_right,
@@ -97,5 +109,6 @@ STANDARD_GESTURE_COMMANDS = {
     "closed_fist_increase": brightness_up_step,
     "closed_fist_decrease": brightness_down_step,
 }
+
 
 GAMING_GESTURE_COMMANDS = {}

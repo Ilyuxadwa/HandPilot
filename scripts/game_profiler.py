@@ -4,13 +4,17 @@ import atexit
 import re
 import threading
 import time
-from pathlib import Path
 
-from game_parser import GAMEPAD_BUTTONS, TRIGGERS, Binding, GameProfile, parse_hpgame
+from game_parser import GAMEPAD_BUTTONS, TRIGGERS, Binding, GameProfile
+
+
 
 DURATION = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|s|m)?", re.IGNORECASE)
 UNITS = {"ms": 0.001, "s": 1.0, "m": 60.0}
 
+
+
+# ---------- Shared helpers ----------
 
 def parse_duration(value):
     if isinstance(value, (int, float)):
@@ -23,16 +27,33 @@ def axis_key(binding: Binding) -> str:
     return f"{binding.kind}:{binding.target}"
 
 
+
+# ---------- Backends ----------
+
 class KeyboardMouseBackend:
+
+    # ---------- Main ----------
+
     def __init__(self):
         self.api = None
         self.down: set[Binding] = set()
+
+
+    # ---------- Control ----------
 
     def start(self, profile: GameProfile):
         import pydirectinput
         pydirectinput.PAUSE = 0
         pydirectinput.FAILSAFE = False
         self.api = pydirectinput
+
+
+    def stop(self):
+        for binding in list(self.down):
+            self.release(binding)
+
+
+    # ---------- Input ----------
 
     def press(self, binding: Binding):
         if binding.kind == "key":
@@ -41,6 +62,7 @@ class KeyboardMouseBackend:
             self.api.mouseDown(button=binding.target)
         self.down.add(binding)
 
+
     def release(self, binding: Binding):
         if binding.kind == "key":
             self.api.keyUp(binding.target)
@@ -48,20 +70,23 @@ class KeyboardMouseBackend:
             self.api.mouseUp(button=binding.target)
         self.down.discard(binding)
 
+
     def move_mouse(self, dx: int, dy: int):
         self.api.moveRel(dx, dy, relative=True)
 
-    def stop(self):
-        for binding in list(self.down):
-            self.release(binding)
-
 
 class GamepadBackend:
+
+    # ---------- Main ----------
+
     def __init__(self):
         self.pad = None
         self.buttons = {}
         self.axes = {name: 0.0 for name in
                      ("left_x", "left_y", "right_x", "right_y", "left_trigger", "right_trigger")}
+
+
+    # ---------- Control ----------
 
     def start(self, profile: GameProfile):
         import vgamepad
@@ -71,13 +96,25 @@ class GamepadBackend:
             for name, suffix in GAMEPAD_BUTTONS.items()
         }
 
+
+    def stop(self):
+        if self.pad is not None:
+            self.pad.reset()
+            self.pad.update()
+            self.pad = None
+
+
+    # ---------- Input ----------
+
     def press(self, binding: Binding):
         self.pad.press_button(button=self.buttons[binding.target])
         self.pad.update()
 
+
     def release(self, binding: Binding):
         self.pad.release_button(button=self.buttons[binding.target])
         self.pad.update()
+
 
     def write_axis(self, target: str, value: float):
         self.axes[target] = value
@@ -91,14 +128,14 @@ class GamepadBackend:
             self.pad.right_trigger_float(value)
         self.pad.update()
 
-    def stop(self):
-        if self.pad is not None:
-            self.pad.reset()
-            self.pad.update()
-            self.pad = None
 
+
+# ---------- Game profiler ----------
 
 class GameProfiler:
+
+    # ---------- Main ----------
+
     def __init__(self, profile: GameProfile):
         self.profile = profile
         self.lock = threading.RLock()
@@ -112,6 +149,9 @@ class GameProfiler:
         self.ticker: threading.Thread | None = None
         self.ticker_stop: threading.Event | None = None
         atexit.register(self.stop)
+
+
+    # ---------- Control ----------
 
     def start(self):
         with self.lock:
@@ -127,6 +167,7 @@ class GameProfiler:
                 )
                 self.ticker.start()
 
+
     def stop(self):
         with self.lock:
             if not self.running:
@@ -141,17 +182,26 @@ class GameProfiler:
             thread.join(timeout=1.0)
         backend.stop()
 
+
+    # ---------- Keys ----------
+
     def get_default_keys(self):
         return dict(self.profile.defaults)
+
 
     def get_keys(self):
         return {**self.profile.defaults, **self.user_keys}
 
+
     def set_key(self, action, gesture):
         self.user_keys[action.lower()] = gesture
 
+
     def reset_key(self, action):
         self.user_keys.pop(action.lower(), None)
+
+
+    # ---------- Actions ----------
 
     def action(self, name, argument=None, duration=None):
         if not self.running:
@@ -179,11 +229,13 @@ class GameProfiler:
         seconds = self.profile.settings["tap_time"] if duration is None else parse_duration(duration)
         self.hold(key, seconds)
 
+
     def end(self, name, argument=None):
         key = name.lower() if argument is None else f"{name.lower()}.{str(argument).lower()}"
         binding = self.profile.bindings.get(key)
         if binding is not None and binding.mode == "hold":
             self.release(name, argument)
+
 
     def run_combo(self, name):
         cancel = threading.Event()
@@ -193,6 +245,7 @@ class GameProfiler:
                 old.set()
             self.combos_running[name] = cancel
         threading.Thread(target=self.combo_loop, args=(name, cancel), daemon=True, name="game-combo").start()
+
 
     def combo_loop(self, name, cancel):
         for step in self.profile.combos[name]:
@@ -205,6 +258,9 @@ class GameProfiler:
         with self.lock:
             if self.combos_running.get(name) is cancel:
                 del self.combos_running[name]
+
+
+    # ---------- Release ----------
 
     def release(self, name, argument=None):
         key = name.lower() if argument is None else f"{name.lower()}.{str(argument).lower()}"
@@ -223,6 +279,7 @@ class GameProfiler:
                     self.cancel_timer(bound)
                     self.release_locked(bound)
 
+
     def release_all(self):
         with self.lock:
             for cancel in self.combos_running.values():
@@ -240,6 +297,9 @@ class GameProfiler:
             for target in {b.target for b in self.profile.bindings.values() if b.kind == "axis"}:
                 self.backend.write_axis(target, 0.0)
 
+
+    # ---------- Pressing ----------
+
     def press(self, name):
         with self.lock:
             binding = self.profile.bindings[name]
@@ -254,6 +314,7 @@ class GameProfiler:
                 self.backend.press(binding)
                 self.held.add(name)
 
+
     def hold(self, name, seconds):
         with self.lock:
             self.cancel_timer(name)
@@ -263,16 +324,19 @@ class GameProfiler:
             self.timers[name] = timer
         timer.start()
 
+
     def finish_hold(self, name, timer):
         with self.lock:
             if self.timers.get(name) is timer:
                 del self.timers[name]
                 self.release_locked(name)
 
+
     def cancel_timer(self, name):
         timer = self.timers.pop(name, None)
         if timer is not None:
             timer.cancel()
+
 
     def release_locked(self, name):
         if not self.running:
@@ -285,8 +349,12 @@ class GameProfiler:
             self.held.discard(name)
             self.backend.release(binding)
 
+
+    # ---------- Axes ----------
+
     def axis_total(self, key):
         return max(-1.0, min(1.0, sum(self.levels.get(key, {}).values())))
+
 
     def apply_axis(self, binding):
         if binding.kind != "axis":
@@ -295,6 +363,7 @@ class GameProfiler:
         if binding.target in TRIGGERS:
             total = max(total, 0.0)
         self.backend.write_axis(binding.target, total)
+
 
     def tick_loop(self, stop):
         with self.lock:

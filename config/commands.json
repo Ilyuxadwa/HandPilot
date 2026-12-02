@@ -1,0 +1,17 @@
+{
+    "fuzzy_threshold": 70,
+    "screenshot_dir": "screenshots",
+
+    "app_aliases": {
+        "browser": "chrome"
+    },
+
+    "common_folders": {
+        "downloads": "Downloads",
+        "documents": "Documents",
+        "desktop": "Desktop",
+        "pictures": "Pictures",
+        "music": "Music",
+        "videos": "Videos"
+    }
+}
