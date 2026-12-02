@@ -10,14 +10,30 @@ import utils
 # ---------- Dialog builders ----------
 
 def profiler_config_dialog(app, profiler):
+    gesture_entries = {}
+    voice_entries = {}
+
+    def config_row(*controls):
+        return app.alignment("rspace_between", *controls, spacing = tools.adapt_width(app, 2))
+
     def build_rows():
-        rows = []
-        for key, value in main.profilers[profiler].get_keys().items():
-            rows.append(app.alignment("rspace_between", tools.primary_text(app, key, 18), tools.entry(app, w = 40, value = value), spacing = tools.adapt_width(app, 4)))
+        gestures = main.profilers[profiler].get_keys()
+        voices = main.profilers[profiler].get_voice()
+        rows = [config_row(*(tools.secondary_text(app, title, 16, bold = True, width = tools.adapt_width(app, w)) for title, w in (("Action", 20), ("Gesture", 25), ("Voice", 25))))]
+        for action in main.profilers[profiler].actions():
+            gesture_entries[action] = tools.entry(app, w = 25, font_size = 14, value = gestures.get(action, ""))
+            voice_entries[action] = tools.entry(app, w = 25, font_size = 14, value = ", ".join(voices[action]))
+            rows.append(config_row(tools.primary_text(app, action, 18, width = tools.adapt_width(app, 20)), gesture_entries[action], voice_entries[action]))
         return rows
 
+    def save(e):
+        main.save_profiler_config(profiler, {action: entry.value for action, entry in gesture_entries.items()}, {action: entry.value for action, entry in voice_entries.items()})
+        app.page.pop_dialog()
+
     config_rows = build_rows()
-    app.open_dialog(tools.dialog(app, title = profiler, font_size = 26, content = app.alignment("cstart", *config_rows, spacing = tools.adapt_width(app, 4), expand = True), actions = [tools.ok_button(app, "Save", font_size = 14, on_click = lambda e: app.page.pop_dialog())], modal = True))
+    content = app.alignment("cstart", *config_rows, spacing = tools.adapt_height(app, 2), scroll = ft.ScrollMode.AUTO)
+    actions = [tools.cancel_button(app, "Cancel", font_size = 14, on_click = lambda e: app.page.pop_dialog()), tools.ok_button(app, "Save", font_size = 14, on_click = save)]
+    app.open_dialog(tools.dialog(app, title = profiler, font_size = 26, content = content, actions = actions, w = 80, h = 60, modal = True))
 
 
 

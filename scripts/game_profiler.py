@@ -195,7 +195,11 @@ class GameProfiler:
 
 
     def set_key(self, action, gesture):
-        self.user_keys[action.lower()] = gesture
+        action = action.lower()
+        if gesture == self.profile.defaults.get(action, ""):
+            self.user_keys.pop(action, None)
+        else:
+            self.user_keys[action] = gesture
 
 
     def reset_key(self, action):
@@ -216,6 +220,14 @@ class GameProfiler:
 
     def get_voice(self):
         return {action: self.user_voice.get(action) or self.get_default_voice(action) for action in self.actions()}
+
+
+    def set_voice(self, action, phrases):
+        action = action.lower()
+        if not phrases or phrases == self.get_default_voice(action):
+            self.user_voice.pop(action, None)
+        else:
+            self.user_voice[action] = phrases
 
 
     def voice_action(self, phrase):

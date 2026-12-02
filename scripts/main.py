@@ -4,7 +4,7 @@ from time import sleep
 
 import utils
 from game_profiler import GameProfiler
-from game_parser import parse_hpgame
+from game_parser import parse_hpgame, parse_voice
 from controllers import WakeWordController, VoiceCommandController, CommandController, GestureController, GestureCommandController, GameProfilerController
 
 
@@ -133,6 +133,15 @@ def toggle_gestures_controls(state):
     else:
         gesture_controller.stop()
         audio_controller.play("gestures_off")
+
+
+def save_profiler_config(name, gestures, voices):
+    profiler = profilers[name]
+    for action, gesture in gestures.items():
+        profiler.set_key(action, gesture.strip().lower())
+    for action, text in voices.items():
+        profiler.set_voice(action, parse_voice(text))
+    logger.info(f"Saved config for {name}")
 
 
 def toggle_game_profiler(name, enabled):
