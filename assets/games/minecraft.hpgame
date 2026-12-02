@@ -48,3 +48,10 @@ action       = right_click_right
 
 [combos]
 sprint_hit = shift 1s + move.forward 1s, wait 0.2s, attack
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+# actions not listed here use their own name: move.forward -> "move forward"
+move.forward    = move forward, go forward, walk
+attack.advanced = power attack
+sprint_hit      = sprint hit, charge

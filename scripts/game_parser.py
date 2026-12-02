@@ -69,6 +69,7 @@ class GameProfile:
     bindings: dict[str, Binding] = field(default_factory=dict)
     defaults: dict[str, str] = field(default_factory=dict)
     combos: dict[str, list[Step]] = field(default_factory=dict)
+    voice: dict[str, list[str]] = field(default_factory=dict)
 
 
     # ---------- Properties ----------
@@ -142,6 +143,10 @@ def parse_sequence(name: str, text: str, bindings: dict[str, Binding]) -> list[S
     return steps
 
 
+def parse_voice(text: str) -> list[str]:
+    return [phrase.strip().lower() for phrase in text.split(",") if phrase.strip()]
+
+
 def parse_hpgame(path: str | Path) -> GameProfile:
     path = Path(path)
     parser = configparser.ConfigParser(
@@ -174,4 +179,5 @@ def parse_hpgame(path: str | Path) -> GameProfile:
         bindings=bindings,
         defaults=dict(parser["defaults"]) if parser.has_section("defaults") else {},
         combos=combos,
+        voice={action: parse_voice(raw) for action, raw in parser["voice"].items()} if parser.has_section("voice") else {},
     )

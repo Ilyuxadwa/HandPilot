@@ -145,6 +145,7 @@ class GameProfiler:
         self.levels: dict[str, dict[str, float]] = {}
         self.timers: dict[str, threading.Timer] = {}
         self.user_keys: dict[str, str] = {}
+        self.user_voice: dict[str, list[str]] = {}
         self.combos_running: dict[str, threading.Event] = {}
         self.ticker: threading.Thread | None = None
         self.ticker_stop: threading.Event | None = None
@@ -199,6 +200,29 @@ class GameProfiler:
 
     def reset_key(self, action):
         self.user_keys.pop(action.lower(), None)
+
+
+    # ---------- Voice ----------
+
+    def actions(self):
+        # Hidden '#' bindings are the steps of inline sequences, not user actions
+        bound = [key for key in self.profile.bindings if "#" not in key]
+        return bound + [key for key in self.profile.combos if key not in bound]
+
+
+    def get_default_voice(self, action):
+        return self.profile.voice.get(action) or [action.replace(".", " ").replace("_", " ")]
+
+
+    def get_voice(self):
+        return {action: self.user_voice.get(action) or self.get_default_voice(action) for action in self.actions()}
+
+
+    def voice_action(self, phrase):
+        for action, phrases in self.get_voice().items():
+            if phrase in phrases:
+                return action
+        return None
 
 
     # ---------- Actions ----------

@@ -113,13 +113,10 @@ class CommandController:
         return list(self.commands.keys())
 
 
-    def game_action_names(self):
-        names = set()
+    def game_voice_phrases(self):
         if self.game_controller:
-            for profiler in self.game_controller.profilers:
-                for key in profiler.profile.bindings:
-                    names.add(key.split(".", 1)[0])
-        return names
+            return self.game_controller.voice_phrases()
+        return set()
 
 
     def best_match(self, parts, candidates):
@@ -145,7 +142,7 @@ class CommandController:
         number = commands.parse_number(parts)
         if number is not None:
             return f"{number}s"
-        return joined
+        return None
 
 
     # ---------- Execution ----------
@@ -157,7 +154,7 @@ class CommandController:
         control_key, control_score, _ = self.best_match(parts, self.phrase_to_control)
         phrase_key, phrase_score, _ = self.best_match(parts, self.phrase_to_intent)
         cmd_name, cmd_score, cmd_len = self.best_match(parts, self.commands)
-        action_name, action_score, action_len = self.best_match(parts, self.game_action_names())
+        action_phrase, action_score, action_len = self.best_match(parts, self.game_voice_phrases())
 
         if (control_score >= self.match_threshold and control_score >= phrase_score
                 and control_score >= action_score and control_score >= cmd_score):
@@ -169,13 +166,11 @@ class CommandController:
                 self.logger.info(f"Matched phrase '{phrase_key}' -> {intent} (score={phrase_score:.0f})")
             return intent
 
-        if action_name and action_score >= self.match_threshold and action_score >= cmd_score:
-            remainder = parts[action_len:]
-            argument = remainder[0] if remainder else None
-            duration = self.parse_duration(remainder[1:]) if len(remainder) > 1 else None
+        if action_phrase and action_score >= self.match_threshold and action_score >= cmd_score:
+            duration = self.parse_duration(parts[action_len:])
             if self.logger:
-                self.logger.info(f"Game action: {action_name} argument={argument} duration={duration} (score={action_score:.0f})")
-            self.game_controller.action(action_name, argument, duration)
+                self.logger.info(f"Game voice command: '{action_phrase}' duration={duration} (score={action_score:.0f})")
+            self.game_controller.voice(action_phrase, duration)
             return 1
 
         if not cmd_name or cmd_score < self.match_threshold:
@@ -379,6 +374,17 @@ class GameProfilerController:
     def action(self, name, argument=None, duration=None):
         for profiler in self.profilers:
             profiler.action(name, argument, duration)
+
+
+    def voice_phrases(self):
+        return {phrase for profiler in self.profilers for phrases in profiler.get_voice().values() for phrase in phrases}
+
+
+    def voice(self, phrase, duration=None):
+        for profiler in self.profilers:
+            action = profiler.voice_action(phrase)
+            if action:
+                profiler.action(action, None, duration)
 
 
     def triggered_keys(self, profiler, active):
