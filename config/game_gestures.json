@@ -1,0 +1,9 @@
+{
+    "hands": ["left", "right"],
+    "gestures": [
+        "closed_fist", "open_palm", "pointing_up", "thumb_up", "thumb_down", "victory", "iloveyou",
+        "point", "click_left", "click_right", "pinch",
+        "zone_left", "zone_right", "zone_up", "zone_down",
+        "swipe", "swipe_left", "swipe_right", "swipe_up", "swipe_down"
+    ]
+}

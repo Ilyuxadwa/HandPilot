@@ -15,6 +15,7 @@ voice_toggle = None
 gesture_toggle = None
 
 profilers: dict[str, GameProfiler] = {}
+profilers_config = {}
 
 
 
@@ -71,6 +72,7 @@ def load_profilers():
     loaded = {}
     for path in utils.game_files():
         profiler = GameProfiler(parse_hpgame(path))
+        profiler.apply_user_config(profilers_config.get(profiler.profile.name, {}))
         loaded[profiler.profile.name] = profiler
     return loaded
 
@@ -78,6 +80,8 @@ def load_profilers():
 async def start(app):
     global audio_controller
     global profilers
+    global profilers_config
+    profilers_config = utils.get_dict(await app.load("profilers_config"))
     profilers = load_profilers()
     audio_controller = AudioController(app.page)
     audio_controller.set_volume(0.5)
@@ -135,12 +139,25 @@ def toggle_gestures_controls(state):
         audio_controller.play("gestures_off")
 
 
-def save_profiler_config(name, gestures, voices):
+def save_profiler_config(app, name, gestures, voices):
     profiler = profilers[name]
+    gestures = {action: gesture.strip().lower() for action, gesture in gestures.items()}
+    unknown = [f"'{gesture}' ({action})" for action, gesture in gestures.items() if gesture and not utils.is_game_gesture(gesture)]
+    if unknown:
+        return "Unknown gestures: " + ", ".join(unknown)
+
     for action, gesture in gestures.items():
-        profiler.set_key(action, gesture.strip().lower())
+        profiler.set_key(action, gesture)
     for action, text in voices.items():
         profiler.set_voice(action, parse_voice(text))
+
+    profilers_config[name] = profiler.user_config()
+    app.page.run_task(save_profilers_config, app, name)
+    return ""
+
+
+async def save_profilers_config(app, name):
+    await app.save("profilers_config", utils.save_dict(profilers_config))
     logger.info(f"Saved config for {name}")
 
 

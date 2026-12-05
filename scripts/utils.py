@@ -23,10 +23,32 @@ sound_map = load_config("sounds.json")
 sound_files = load_config("sound_files.json")
 phrases = load_config("phrases.json")
 commands_config = load_config("commands.json")
+game_gestures = load_config("game_gestures.json")
+
+
+
+# ---------- Storage format ----------
+
+def save_dict(value: dict):
+    return json.dumps(value, ensure_ascii=False)
+
+
+def get_dict(raw):
+    try:
+        return json.loads(raw) if raw else {}
+    except json.JSONDecodeError:
+        return {}
 
 
 
 # ---------- Lookups ----------
+
+def is_game_gesture(name: str):
+    for hand in game_gestures["hands"]:
+        if name.startswith(hand + "_") and name[len(hand) + 1:] in game_gestures["gestures"]:
+            return True
+    return name in game_gestures["gestures"]
+
 
 def game_files():
     return [os.path.join(GAMES_DIR, file_name) for file_name in sorted(os.listdir(GAMES_DIR)) if file_name.lower().endswith(GAME_EXTENSION)]

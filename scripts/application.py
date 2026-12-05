@@ -46,11 +46,17 @@ def profiler_config_dialog(app, profiler):
         return rows
 
     def save(e):
-        main.save_profiler_config(profiler, {action: entry.value for action, entry in gesture_entries.items()}, {action: entry.value for action, entry in voice_entries.items()})
+        error = main.save_profiler_config(app, profiler, {action: entry.value for action, entry in gesture_entries.items()}, {action: entry.value for action, entry in voice_entries.items()})
+        if error:
+            message.value = error
+            message.update()
+            return
         app.page.pop_dialog()
 
-    content = ft.Column(build_rows(), spacing = tools.adapt_px(app, 14), scroll = ft.ScrollMode.AUTO)
-    actions = [tools.cancel_button(app, "Cancel", font_size = DIALOG_FONT, on_click = lambda e: app.page.pop_dialog()),
+    gestures_help = tools.secondary_text(app, "Gestures: " + ", ".join(utils.game_gestures["gestures"]) + ". Add left_ or right_ to use one hand only.", DIALOG_FONT * 0.8)
+    message = ft.Text("", color = app.theme.error_color, size = tools.adapt_font(app, DIALOG_FONT * 0.85), font_family = app.theme.font_family)
+    content = ft.Column([gestures_help, *build_rows()], spacing = tools.adapt_px(app, 14), scroll = ft.ScrollMode.AUTO)
+    actions = [message, tools.cancel_button(app, "Cancel", font_size = DIALOG_FONT, on_click = lambda e: app.page.pop_dialog()),
                tools.ok_button(app, "Save", font_size = DIALOG_FONT, icon = ft.Icons.SAVE_ROUNDED, on_click = save)]
     app.open_dialog(tools.dialog(app, title = profiler, font_size = 22, content = content, actions = actions, w = 74, h = 60, modal = True))
 
@@ -113,6 +119,7 @@ def build():
     app.set_logo("assets/icon.png")
     app.set_orientation("portrait")
 
+    app.add_saved_keys("profilers_config")
     app.allow_delete_saved()
 
     app.add_page("loading_page", loading_ui)

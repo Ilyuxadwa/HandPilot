@@ -191,25 +191,27 @@ class GameProfiler:
 
 
     def get_keys(self):
-        return {**self.profile.defaults, **self.user_keys}
+        with self.lock:
+            return {**self.profile.defaults, **self.user_keys}
 
 
     def set_key(self, action, gesture):
         action = action.lower()
-        if gesture == self.profile.defaults.get(action, ""):
-            self.user_keys.pop(action, None)
-        else:
-            self.user_keys[action] = gesture
+        with self.lock:
+            if gesture == self.profile.defaults.get(action, ""):
+                self.user_keys.pop(action, None)
+            else:
+                self.user_keys[action] = gesture
 
 
     def reset_key(self, action):
-        self.user_keys.pop(action.lower(), None)
+        with self.lock:
+            self.user_keys.pop(action.lower(), None)
 
 
     # ---------- Voice ----------
 
     def actions(self):
-        # Hidden '#' bindings are the steps of inline sequences, not user actions
         bound = [key for key in self.profile.bindings if "#" not in key]
         return bound + [key for key in self.profile.combos if key not in bound]
 
@@ -219,15 +221,17 @@ class GameProfiler:
 
 
     def get_voice(self):
-        return {action: self.user_voice.get(action) or self.get_default_voice(action) for action in self.actions()}
+        with self.lock:
+            return {action: self.user_voice.get(action) or self.get_default_voice(action) for action in self.actions()}
 
 
     def set_voice(self, action, phrases):
         action = action.lower()
-        if not phrases or phrases == self.get_default_voice(action):
-            self.user_voice.pop(action, None)
-        else:
-            self.user_voice[action] = phrases
+        with self.lock:
+            if not phrases or phrases == self.get_default_voice(action):
+                self.user_voice.pop(action, None)
+            else:
+                self.user_voice[action] = phrases
 
 
     def voice_action(self, phrase):
@@ -235,6 +239,20 @@ class GameProfiler:
             if phrase in phrases:
                 return action
         return None
+
+
+    # ---------- User config ----------
+
+    def user_config(self):
+        with self.lock:
+            return {"keys": dict(self.user_keys), "voice": {action: list(phrases) for action, phrases in self.user_voice.items()}}
+
+
+    def apply_user_config(self, config):
+        actions = set(self.actions())
+        with self.lock:
+            self.user_keys = {action: gesture for action, gesture in config.get("keys", {}).items() if action in actions}
+            self.user_voice = {action: list(phrases) for action, phrases in config.get("voice", {}).items() if action in actions and phrases}
 
 
     # ---------- Actions ----------
