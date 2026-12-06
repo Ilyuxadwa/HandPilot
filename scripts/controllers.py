@@ -4,7 +4,7 @@ import re
 
 from gesture_detection import GestureDetector
 from wake_word import WakeWordListener
-from listener import CommandListener
+from listener import CommandListener, GameVoiceListener
 import gesture_commands
 import commands
 import utils
@@ -81,6 +81,64 @@ class VoiceCommandController:
         else:
             self.logger.info("Nothing heard...")
 
+
+
+class GameVoiceController:
+
+    # ---------- Main ----------
+
+    def __init__(self, logger, model, game_controller):
+        self.logger = logger
+        self.game_controller = game_controller
+        self.stop_phrases = set(utils.phrases["game"]["stop"])
+        self.listener = GameVoiceListener(model, self.handle_phrase)
+        self.thread: threading.Thread | None = None
+
+
+    # ---------- Control ----------
+
+    def start(self):
+        self.refresh()
+        if self.thread and self.thread.is_alive():
+            if self.listener.running:
+                return
+            self.thread.join(timeout=1.0)
+        self.listener.running = True
+        self.thread = threading.Thread(target=self.listener.listen, daemon=True)
+        self.thread.start()
+        if self.logger:
+            self.logger.info("Hands-free game voice started")
+
+
+    def stop(self):
+        if self.listener.running and self.logger:
+            self.logger.info("Hands-free game voice stopped")
+        self.listener.stop()
+
+
+    def pause(self):
+        self.listener.pause()
+
+
+    def resume(self):
+        self.listener.resume()
+
+
+    def refresh(self):
+        self.listener.set_phrases(self.game_controller.voice_phrases() | self.stop_phrases)
+
+
+    # ---------- Events ----------
+
+    def handle_phrase(self, phrase):
+        if phrase in self.game_controller.voice_phrases():
+            if self.logger:
+                self.logger.info(f"Hands-free game voice: '{phrase}', keys sent to '{utils.foreground_window()}'")
+            self.game_controller.voice(phrase)
+        elif phrase in self.stop_phrases:
+            if self.logger:
+                self.logger.info(f"Hands-free game voice: '{phrase}', releasing all keys")
+            self.game_controller.release_all()
 
 
 # ---------- Command controller ----------
@@ -169,7 +227,7 @@ class CommandController:
         if action_phrase and action_score >= self.match_threshold and action_score >= cmd_score:
             duration = self.parse_duration(parts[action_len:])
             if self.logger:
-                self.logger.info(f"Game voice command: '{action_phrase}' duration={duration} (score={action_score:.0f})")
+                self.logger.info(f"Game voice command: '{action_phrase}' duration={duration} (score={action_score:.0f}), keys sent to '{utils.foreground_window()}'")
             self.game_controller.voice(action_phrase, duration)
             return 1
 

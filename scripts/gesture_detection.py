@@ -40,6 +40,13 @@ GAME_POSES = {"closed_fist", "open_palm"}
 GAME_ON_FRAMES = 2
 GAME_OFF_FRAMES = 3
 
+GAME_SWIPE_SECONDS = 0.3            # a game swipe has to happen within this time
+GAME_SWIPE_MIN_DISTANCE = 0.15      # share of the frame the wrist has to travel
+GAME_SWIPE_PULSE_SECONDS = 0.25     # how long a fired swipe stays active
+GAME_SWIPE_RETURN_SECONDS = 0.8     # the opposite swipe is ignored this long, so moving the hand back does not count
+GAME_MOVING_SPEED = 0.5             # wrist speed in frames per second above which the hand counts as moving
+GAME_REST_SECONDS = 0.2             # the hand counts as resting after staying slower than that for this long
+
 ZONE_CENTER_X = 0.5
 ZONE_CENTER_Y = 0.5
 ZONE_ENTER = 0.12
@@ -80,8 +87,10 @@ class SwipeTracker:
 
     # ---------- Main ----------
 
-    def __init__(self):
+    def __init__(self, history_seconds=SWIPE_HISTORY_SECONDS, min_distance=SWIPE_MIN_DISTANCE):
         self.history = []
+        self.history_seconds = history_seconds
+        self.min_distance = min_distance
 
 
     def reset(self):
@@ -92,7 +101,7 @@ class SwipeTracker:
 
     def update(self, x, y, timestamp):
         self.history.append((timestamp, x, y))
-        cutoff = timestamp - SWIPE_HISTORY_SECONDS
+        cutoff = timestamp - self.history_seconds
         self.history = [entry for entry in self.history if entry[0] >= cutoff]
 
 
@@ -106,10 +115,10 @@ class SwipeTracker:
         delta_x = end_x - start_x
         delta_y = end_y - start_y
 
-        if abs(delta_x) >= SWIPE_MIN_DISTANCE and abs(delta_y) <= abs(delta_x) * SWIPE_DOMINANCE_RATIO:
+        if abs(delta_x) >= self.min_distance and abs(delta_y) <= abs(delta_x) * SWIPE_DOMINANCE_RATIO:
             return "swipe_right" if delta_x > 0 else "swipe_left"
 
-        if abs(delta_y) >= SWIPE_MIN_DISTANCE and abs(delta_x) <= abs(delta_y) * SWIPE_DOMINANCE_RATIO:
+        if abs(delta_y) >= self.min_distance and abs(delta_x) <= abs(delta_y) * SWIPE_DOMINANCE_RATIO:
             return "swipe_down" if delta_y > 0 else "swipe_up"
 
         return None
@@ -128,7 +137,72 @@ class SwipeTracker:
 
         _, start_x, start_y = self.history[0]
         _, end_x, end_y = self.history[-1]
-        return math.hypot(end_x - start_x, end_y - start_y) >= SWIPE_MIN_DISTANCE * SWIPE_MOTION_HOLD_RATIO
+        return math.hypot(end_x - start_x, end_y - start_y) >= self.min_distance * SWIPE_MOTION_HOLD_RATIO
+
+
+class GameSwipeTracker:
+
+    # ---------- Main ----------
+
+    OPPOSITE = {"swipe_left": "swipe_right", "swipe_right": "swipe_left", "swipe_up": "swipe_down", "swipe_down": "swipe_up"}
+
+
+    def __init__(self):
+        self.tracker = SwipeTracker(GAME_SWIPE_SECONDS, GAME_SWIPE_MIN_DISTANCE)
+        self.reset()
+
+
+    def reset(self):
+        self.tracker.reset()
+        self.last_point = None
+        self.fired = None                   # the swipe that is active right now
+        self.fired_until = 0.0
+        self.blocked = None                 # the opposite of the last swipe, until the hand rests
+        self.blocked_until = 0.0
+        self.moving_since = None
+        self.resting_since = None
+
+
+    # ---------- Tracking ----------
+
+    def update(self, x, y, now):
+        self.track_speed(x, y, now)
+        self.tracker.update(x, y, now)
+
+        direction = self.tracker.direction()
+        if direction:
+            self.tracker.reset()            # one stroke fires once
+            if direction == self.blocked and now < self.blocked_until:
+                direction = None
+        if direction:
+            self.fired = direction
+            self.fired_until = now + GAME_SWIPE_PULSE_SECONDS
+            self.blocked = self.OPPOSITE[direction]
+            self.blocked_until = now + GAME_SWIPE_RETURN_SECONDS
+
+        if self.fired and now >= self.fired_until:
+            self.fired = None
+        return self.fired
+
+
+    def track_speed(self, x, y, now):
+        if self.last_point is not None:
+            last_x, last_y, last_time = self.last_point
+            elapsed = max(now - last_time, 1e-3)
+            speed = math.hypot(x - last_x, y - last_y) / elapsed
+            if speed >= GAME_MOVING_SPEED:
+                self.moving_since = self.moving_since or now
+                self.resting_since = None
+            else:
+                self.moving_since = None
+                self.resting_since = self.resting_since or now
+                if now - self.resting_since >= GAME_REST_SECONDS:
+                    self.blocked = None
+        self.last_point = (x, y, now)
+
+
+    def is_moving(self):
+        return self.moving_since is not None or self.fired is not None
 
 
 class AdjustmentTracker:
@@ -187,7 +261,7 @@ class HandState:
         self.adjustment_gesture = None
         self.cursor_position = None
 
-        self.motion_tracker = SwipeTracker()
+        self.game_swipe = GameSwipeTracker()
         self.zone_state = {"x": None, "y": None}
         self.on_count = {}
         self.off_count = {}
@@ -309,20 +383,22 @@ class HandState:
         if self.pinch_distance is not None and self.pinch_distance < PINCH_DISTANCE_THRESHOLD:
             raw.add("pinch")
 
-        raw.update(self.zone_names(landmarks[9]))
-
         wrist = landmarks[0]
-        self.motion_tracker.update(wrist.x, wrist.y, now)
-        motion = self.motion_tracker.direction()
-        if motion:
-            raw.add(motion)
+        swipe = self.game_swipe.update(wrist.x, wrist.y, now)
+        moving = self.game_swipe.is_moving()
+        if moving:
+            raw &= self.active              # a blurred moving hand often reads as a fist or a palm
 
-        protected = GAME_POSES if self.motion_tracker.is_moving() and not (raw & GAME_POSES) else ()
-        return self.stabilize(raw, protected)
+        raw.update(self.zone_names(landmarks[9]))
+        protected = GAME_POSES if moving and not (raw & GAME_POSES) else ()
+        active = self.stabilize(raw, protected)
+
+        # swipes skip the frame debounce, they are already one clean pulse
+        return active | {swipe} if swipe else active
 
 
     def missing(self):
-        self.motion_tracker.reset()
+        self.game_swipe.reset()
         self.zone_state = {"x": None, "y": None}
         return self.stabilize(set(), ())
 

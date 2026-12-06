@@ -5,7 +5,7 @@ from time import sleep
 import utils
 from game_profiler import GameProfiler
 from game_parser import parse_hpgame, parse_voice
-from controllers import WakeWordController, VoiceCommandController, CommandController, GestureController, GestureCommandController, GameProfilerController
+from controllers import WakeWordController, VoiceCommandController, CommandController, GestureController, GestureCommandController, GameProfilerController, GameVoiceController
 
 
 
@@ -23,6 +23,7 @@ profilers_config = {}
 
 def on_wake_word_detected(name, score):
     wake_controller.stop()
+    game_voice_controller.pause()
     audio_controller.play("waiting")
     voice_controller.start()
 
@@ -31,6 +32,7 @@ def voice_command(parts):
     if parts == -1:
         audio_controller.play("wrong")
         wake_controller.start()
+        game_voice_controller.resume()
     else:
         execution = commands_controller.execute(parts)
         if execution == 1:
@@ -52,6 +54,7 @@ def voice_command(parts):
         else:
             audio_controller.play(utils.choose_sound(execution))
         wake_controller.start()
+        game_voice_controller.resume()
 
 
 
@@ -63,6 +66,7 @@ profiler_controller = GameProfilerController()
 commands_controller = CommandController(logger, profiler_controller)
 gesture_command_controller = GestureCommandController(logger)
 gesture_controller = GestureController(logger, gesture_command_controller, profiler_controller.update, show_preview=False)
+game_voice_controller = GameVoiceController(logger, voice_controller.listener.model, profiler_controller)
 
 
 
@@ -100,6 +104,7 @@ def disable_voice_helper():
         wake_controller.stop()
         voice_toggle.value = False
         voice_toggle.update()
+        update_game_voice()
         audio_controller.play(utils.choose_sound("farewell"))
 
 
@@ -128,6 +133,7 @@ def toggle_voice_helper(state):
     else:
         wake_controller.stop()
         audio_controller.play(utils.choose_sound("farewell"))
+    update_game_voice()
 
 
 def toggle_gestures_controls(state):
@@ -151,6 +157,7 @@ def save_profiler_config(app, name, gestures, voices):
     for action, text in voices.items():
         profiler.set_voice(action, parse_voice(text))
 
+    game_voice_controller.refresh()
     profilers_config[name] = profiler.user_config()
     app.page.run_task(save_profilers_config, app, name)
     return ""
@@ -168,3 +175,11 @@ def toggle_game_profiler(name, enabled):
     else:
         profiler_controller.remove(profiler)
     gesture_controller.set_game_mode(bool(profiler_controller.profilers))
+    update_game_voice()
+
+
+def update_game_voice():
+    if voice_toggle is not None and voice_toggle.value and profiler_controller.profilers:
+        game_voice_controller.start()
+    else:
+        game_voice_controller.stop()
