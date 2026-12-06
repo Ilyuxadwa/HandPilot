@@ -1,0 +1,79 @@
+[game]
+name = Skyrim
+controls = keyboard_mouse
+
+[settings]
+mouse_speed = 500
+tick_rate = 120
+tap_time = 0.08
+
+[bindings]
+# movement
+move.forward = key:w hold
+move.back    = key:s hold
+move.left    = key:a hold
+move.right   = key:d hold
+
+# camera with the mouse
+look.left  = mouse:x- hold force=0.6
+look.right = mouse:x+ hold force=0.6
+look.up    = mouse:y+ hold force=0.6
+look.down  = mouse:y- hold force=0.6
+
+# on foot
+jump     = key:space click
+sprint   = key:alt hold
+sneak    = key:ctrl click
+activate = key:e click
+shout    = key:z click
+draw     = key:r click
+
+# combat: each hand casts or swings
+attack.right = mouse:left click
+attack.left  = mouse:right click
+block        = mouse:right hold
+power.right  = mouse:left hold
+
+# menus
+favorites = key:q click
+inventory = key:i click
+magic     = key:p click
+map       = key:m click
+journal   = key:j click
+menu      = key:tab click
+camera    = key:f click
+quicksave = key:f5 click
+quickload = key:f9 click
+
+[defaults]
+move.forward = right_closed_fist
+move.back    = right_open_palm
+move.left    = right_swipe_left
+move.right   = right_swipe_right
+jump         = right_swipe_up
+look.left    = left_zone_left
+look.right   = left_zone_right
+look.up      = left_zone_up
+look.down    = left_zone_down
+attack.right = right_click_left
+attack.left  = right_click_right
+activate     = left_victory
+shout        = left_iloveyou
+
+[combos]
+power_attack = power.right 0.8s
+sprint_jump  = sprint 1s + move.forward 1s, wait 0.3s, jump
+sneak_attack = sneak, wait 0.5s, power.right 0.8s
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+# actions not listed here use their own name: move.forward -> "move forward"
+move.forward = move forward, go forward, walk
+activate     = activate, open, take, talk
+shout        = shout
+draw         = draw weapon, sheathe
+attack.right = attack, strike, cast
+quicksave    = quick save, save game
+quickload    = quick load, load game
+power_attack = power attack
+sprint_jump  = sprint jump

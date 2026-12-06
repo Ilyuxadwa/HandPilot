@@ -1,0 +1,28 @@
+[game]
+name = Chrome Dino
+controls = keyboard_mouse
+
+[settings]
+tap_time = 0.05
+
+[bindings]
+jump      = key:space click
+high_jump = key:space hold
+duck      = key:down hold
+
+[defaults]
+jump      = right_swipe_up
+high_jump = right_closed_fist
+duck      = right_open_palm
+
+[combos]
+long_jump = high_jump 0.3s
+fast_drop = jump, wait 0.15s, duck 0.3s
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+jump      = jump, hop, up
+high_jump = high jump
+duck      = duck, down
+long_jump = long jump
+fast_drop = fast drop, drop

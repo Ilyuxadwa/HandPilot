@@ -1,0 +1,23 @@
+[game]
+name = Flappy Bird
+controls = keyboard_mouse
+
+[settings]
+tap_time = 0.04
+
+[bindings]
+flap  = key:space click
+pause = key:p click
+
+[defaults]
+flap = right_click_left
+
+[combos]
+double_flap = flap, wait 0.15s, flap
+triple_flap = flap, wait 0.15s, flap, wait 0.15s, flap
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+flap        = flap, jump, up
+double_flap = double flap, double
+triple_flap = triple flap, triple

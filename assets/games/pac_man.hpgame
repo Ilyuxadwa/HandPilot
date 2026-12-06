@@ -1,0 +1,29 @@
+[game]
+name = Pac-Man
+controls = keyboard_mouse
+
+[settings]
+tap_time = 0.05
+
+[bindings]
+move.up    = key:up click
+move.down  = key:down click
+move.left  = key:left click
+move.right = key:right click
+start      = key:enter click
+pause      = key:esc click
+
+[defaults]
+move.up    = right_swipe_up
+move.down  = right_swipe_down
+move.left  = right_swipe_left
+move.right = right_swipe_right
+start      = right_thumb_up
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+move.up    = up
+move.down  = down
+move.left  = left
+move.right = right
+start      = start, play

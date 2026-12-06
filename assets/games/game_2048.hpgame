@@ -1,0 +1,31 @@
+[game]
+name = 2048
+controls = keyboard_mouse
+
+[settings]
+tap_time = 0.05
+
+[bindings]
+# slide all tiles
+move.up    = key:up click
+move.down  = key:down click
+move.left  = key:left click
+move.right = key:right click
+
+[defaults]
+move.up    = right_swipe_up
+move.down  = right_swipe_down
+move.left  = right_swipe_left
+move.right = right_swipe_right
+
+[combos]
+# classic corner strategy: keep the biggest tile in the bottom left
+corner = move.down, wait 0.15s, move.left, wait 0.15s, move.down, wait 0.15s, move.left
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+move.up    = up, slide up
+move.down  = down, slide down
+move.left  = left, slide left
+move.right = right, slide right
+corner     = corner, auto

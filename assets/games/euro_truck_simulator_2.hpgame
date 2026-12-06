@@ -1,0 +1,72 @@
+[game]
+name = Euro Truck Simulator 2
+controls = keyboard_mouse
+
+[settings]
+mouse_speed = 400
+tick_rate = 120
+tap_time = 0.08
+
+[bindings]
+# driving: accelerate / brake and reverse / steer
+move.forward = key:w hold
+move.back    = key:s hold
+move.left    = key:a hold
+move.right   = key:d hold
+
+# look around the cabin with the mouse
+look.left  = mouse:x- hold force=0.5
+look.right = mouse:x+ hold force=0.5
+look.up    = mouse:y+ hold force=0.5
+look.down  = mouse:y- hold force=0.5
+
+# truck
+engine         = key:e click
+parking_brake  = key:space click
+horn           = key:h hold
+lights         = key:l click
+high_beam      = key:k click
+wipers         = key:p click
+hazard         = key:f click
+cruise         = key:c click
+indicator.left  = key:[ click
+indicator.right = key:] click
+attach         = key:t click
+gps            = key:f3 click
+map            = key:m click
+camera         = key:1 click
+pause          = key:esc click
+
+[defaults]
+move.forward    = right_closed_fist
+move.back       = right_open_palm
+move.left       = right_swipe_left
+move.right      = right_swipe_right
+parking_brake   = right_swipe_down
+look.left       = left_zone_left
+look.right      = left_zone_right
+look.up         = left_zone_up
+look.down       = left_zone_down
+horn            = right_click_left
+indicator.left  = left_swipe_left
+indicator.right = left_swipe_right
+
+[combos]
+turn_left  = indicator.left, move.left 1.5s
+turn_right = indicator.right, move.right 1.5s
+start      = engine, wait 1.5s, parking_brake
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+# actions not listed here use their own name: move.forward -> "move forward"
+move.forward    = drive, accelerate, gas
+move.back       = brake, reverse
+engine          = engine, start engine
+parking_brake   = parking brake, handbrake
+horn            = horn, honk
+lights          = lights, headlights
+cruise          = cruise control
+attach          = attach trailer, detach trailer
+indicator.left  = left blinker, signal left
+indicator.right = right blinker, signal right
+start           = let's go, start driving

@@ -1,0 +1,78 @@
+[game]
+name = GTA San Andreas (Vehicle)
+controls = keyboard_mouse
+
+[settings]
+mouse_speed = 500
+tick_rate = 120
+tap_time = 0.08
+
+[bindings]
+# driving: accelerate / brake and reverse / steer
+move.forward = key:w hold
+move.back    = key:s hold
+move.left    = key:a hold
+move.right   = key:d hold
+
+# camera with the mouse
+look.left  = mouse:x- hold force=0.6
+look.right = mouse:x+ hold force=0.6
+look.up    = mouse:y+ hold force=0.6
+look.down  = mouse:y- hold force=0.6
+
+# vehicle
+handbrake = key:space hold
+fire      = mouse:left click
+nitro     = mouse:left click
+horn      = key:h click
+exit      = key:f click
+lean.forward = key:up hold
+lean.back    = key:down hold
+glance.left  = key:q hold
+glance.right = key:e hold
+glance.back  = key:q hold + key:e hold
+
+# radio
+radio.next     = key:r click
+radio.previous = key:pageup click
+
+# misc
+mission = key:2 click
+camera  = key:v click
+map     = key:esc click
+
+[defaults]
+move.forward = right_closed_fist
+move.back    = right_open_palm
+move.left    = right_swipe_left
+move.right   = right_swipe_right
+handbrake    = right_swipe_down
+look.left    = left_zone_left
+look.right   = left_zone_right
+look.up      = left_zone_up
+look.down    = left_zone_down
+fire         = right_click_left
+horn         = right_click_right
+exit         = left_victory
+
+[combos]
+drift      = move.forward 2s + move.left 1s + handbrake 0.5s
+burnout    = move.forward 2s + move.back 2s
+boost      = move.forward 3s + nitro
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+# actions not listed here use their own name: move.forward -> "move forward"
+move.forward = drive, go forward, accelerate, gas
+move.back    = brake, reverse, back up
+handbrake    = handbrake
+exit         = exit, get out, leave car
+horn         = horn, honk, beep
+nitro        = nitro, boost
+radio.next   = next station, change radio
+radio.previous = previous station
+fire         = shoot, fire
+mission      = start mission
+drift        = drift
+burnout      = burnout
+boost        = full speed

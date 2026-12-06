@@ -1,0 +1,80 @@
+[game]
+name = Counter-Strike 2
+controls = keyboard_mouse
+
+[settings]
+mouse_speed = 600
+tick_rate = 120
+tap_time = 0.08
+
+[bindings]
+# movement
+move.forward = key:w hold
+move.back    = key:s hold
+move.left    = key:a hold
+move.right   = key:d hold
+
+# aiming with the mouse
+look.left  = mouse:x- hold force=0.5
+look.right = mouse:x+ hold force=0.5
+look.up    = mouse:y+ hold force=0.5
+look.down  = mouse:y- hold force=0.5
+
+# on foot
+jump   = key:space click
+crouch = key:ctrl hold
+walk   = key:shift hold
+use    = key:e click
+
+# weapons
+fire     = mouse:left click
+spray    = mouse:left hold
+scope    = mouse:right click
+reload   = key:r click
+drop     = key:g click
+inspect  = key:f click
+weapon.primary   = key:1 click
+weapon.secondary = key:2 click
+weapon.knife     = key:3 click
+weapon.grenade   = key:4 click
+weapon.bomb      = key:5 click
+
+# misc
+buy        = key:b click
+scoreboard = key:tab hold
+pause      = key:esc click
+
+[defaults]
+move.forward = right_closed_fist
+move.back    = right_open_palm
+move.left    = right_swipe_left
+move.right   = right_swipe_right
+jump         = right_swipe_up
+crouch       = right_swipe_down
+look.left    = left_zone_left
+look.right   = left_zone_right
+look.up      = left_zone_up
+look.down    = left_zone_down
+fire         = right_click_left
+scope        = right_click_right
+reload       = left_victory
+
+[combos]
+burst      = spray 0.3s
+crouch_jump = jump, wait 0.05s, crouch 0.6s
+peek       = move.right 0.3s, wait 0.2s, move.left 0.3s
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+# actions not listed here use their own name: move.forward -> "move forward"
+move.forward     = move forward, go forward, push
+fire             = fire, shoot
+reload           = reload
+buy              = buy, open shop
+weapon.primary   = primary, rifle
+weapon.secondary = pistol, secondary
+weapon.knife     = knife
+weapon.grenade   = grenade
+weapon.bomb      = bomb
+burst            = burst, spray
+crouch_jump      = crouch jump

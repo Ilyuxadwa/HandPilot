@@ -1,0 +1,68 @@
+[game]
+name = Rocket League
+controls = gamepad
+
+[settings]
+tick_rate = 120
+tap_time = 0.08
+
+[bindings]
+# driving: throttle and reverse on the triggers, steer with the left stick
+move.forward  = axis:right_trigger+ hold
+move.back     = axis:left_trigger+ hold
+move.left     = axis:left_x- hold
+move.right    = axis:left_x+ hold
+stick.back    = axis:left_y- hold
+stick.forward = axis:left_y+ hold
+
+# camera with the right stick
+look.left  = axis:right_x- hold force=0.7
+look.right = axis:right_x+ hold force=0.7
+look.up    = axis:right_y+ hold force=0.7
+look.down  = axis:right_y- hold force=0.7
+
+# car
+jump       = button:a click
+boost      = button:b hold
+powerslide = button:x hold
+ball_cam   = button:y click
+scoreboard = button:back hold
+pause      = button:start click
+
+# quick chat
+chat.info      = button:dpad_up click
+chat.compliment = button:dpad_left click
+chat.reaction  = button:dpad_right click
+chat.apology   = button:dpad_down click
+
+[defaults]
+move.forward = right_closed_fist
+move.back    = right_open_palm
+move.left    = right_swipe_left
+move.right   = right_swipe_right
+jump         = right_swipe_up
+boost        = right_click_left
+powerslide   = right_click_right
+look.left    = left_zone_left
+look.right   = left_zone_right
+look.up      = left_zone_up
+look.down    = left_zone_down
+ball_cam     = left_victory
+
+[combos]
+double_jump = jump, wait 0.15s, jump
+flip        = jump, wait 0.1s, stick.forward 0.2s + jump
+kickoff     = move.forward 1.5s + boost 1.5s, flip
+aerial      = jump, wait 0.1s, jump, boost 1.5s + stick.back 0.4s
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+# actions not listed here use their own name: move.forward -> "move forward"
+move.forward = drive, go, accelerate
+move.back    = reverse, back up
+boost        = boost, nitro
+ball_cam     = ball cam, camera
+double_jump  = double jump
+flip         = flip, front flip
+kickoff      = kickoff
+aerial       = aerial, fly

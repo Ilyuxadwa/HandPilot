@@ -1,0 +1,45 @@
+[game]
+name = Tetris
+controls = keyboard_mouse
+
+[settings]
+tap_time = 0.05
+
+[bindings]
+# move and rotate the piece
+move.left  = key:left click
+move.right = key:right click
+soft_drop  = key:down hold
+hard_drop  = key:space click
+rotate     = key:up click
+rotate.back = key:z click
+hold       = key:c click
+
+# misc
+pause = key:esc click
+
+[defaults]
+move.left  = right_swipe_left
+move.right = right_swipe_right
+rotate     = right_swipe_up
+hard_drop  = right_swipe_down
+soft_drop  = right_closed_fist
+hold       = right_victory
+rotate.back = left_swipe_up
+
+[combos]
+slide.left  = move.left, wait 0.05s, move.left, wait 0.05s, move.left, wait 0.05s, move.left, wait 0.05s, move.left
+slide.right = move.right, wait 0.05s, move.right, wait 0.05s, move.right, wait 0.05s, move.right, wait 0.05s, move.right
+flip        = rotate, wait 0.05s, rotate
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+# actions not listed here use their own name: move.left -> "move left"
+move.left   = left
+move.right  = right
+rotate      = rotate, turn
+hard_drop   = drop, slam
+soft_drop   = down, soft drop
+hold        = hold, swap
+slide.left  = all the way left, wall left
+slide.right = all the way right, wall right

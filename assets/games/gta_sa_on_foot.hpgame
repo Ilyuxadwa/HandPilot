@@ -1,0 +1,73 @@
+[game]
+name = GTA San Andreas (On Foot)
+controls = keyboard_mouse
+
+[settings]
+mouse_speed = 500
+tick_rate = 120
+tap_time = 0.08
+
+[bindings]
+# movement
+move.forward = key:w hold
+move.back    = key:s hold
+move.left    = key:a hold
+move.right   = key:d hold
+
+# camera and aiming with the mouse
+look.left  = mouse:x- hold force=0.6
+look.right = mouse:x+ hold force=0.6
+look.up    = mouse:y+ hold force=0.6
+look.down  = mouse:y- hold force=0.6
+
+# on foot
+jump     = key:space click
+run      = key:shift hold
+crouch   = key:c click
+attack   = mouse:left click
+aim      = mouse:right hold
+action   = key:tab click
+enter    = key:f click
+
+# weapons
+next     = key:e click
+previous = key:q click
+
+# misc
+mission  = key:2 click
+yes      = key:y click
+no       = key:n click
+camera   = key:v click
+map      = key:esc click
+
+[defaults]
+move.forward = right_closed_fist
+move.back    = right_open_palm
+move.left    = right_swipe_left
+move.right   = right_swipe_right
+jump         = right_swipe_up
+look.left    = left_zone_left
+look.right   = left_zone_right
+look.up      = left_zone_up
+look.down    = left_zone_down
+attack       = right_click_left
+aim          = right_click_right
+enter        = left_victory
+
+[combos]
+sprint     = run 3s + move.forward 3s
+run_jump   = run 1s + move.forward 1s, wait 0.3s, jump
+aim_shoot  = aim 1s, attack
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+# actions not listed here use their own name: move.forward -> "move forward"
+move.forward = move forward, go forward, walk
+enter        = enter, get in, car, steal car
+attack       = attack, shoot, fire, punch
+next         = next weapon
+previous     = previous weapon
+mission      = start mission
+sprint       = sprint
+run_jump     = running jump, leap
+aim_shoot    = aim and shoot

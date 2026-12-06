@@ -1,0 +1,34 @@
+[game]
+name = Google Snake
+controls = keyboard_mouse
+
+[settings]
+tap_time = 0.05
+
+[bindings]
+# turn the snake
+move.up    = key:up click
+move.down  = key:down click
+move.left  = key:left click
+move.right = key:right click
+
+# misc
+pause = key:esc click
+
+[defaults]
+move.up    = right_swipe_up
+move.down  = right_swipe_down
+move.left  = right_swipe_left
+move.right = right_swipe_right
+
+[combos]
+u_turn.left  = move.left, wait 0.1s, move.down
+u_turn.right = move.right, wait 0.1s, move.down
+
+[voice]
+# phrases that trigger an action by voice, separated by commas
+# actions not listed here use their own name: move.up -> "move up"
+move.up    = up, north
+move.down  = down, south
+move.left  = left, west
+move.right = right, east

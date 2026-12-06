@@ -1,5 +1,7 @@
 from flet import Icons
+import ctypes
 import random
+import sys
 import json
 import os
 
@@ -67,6 +69,15 @@ def icon(name: str):
 def welcome_message():
     msg = random.choice(list(welcome_messages))
     return icon("welcome-" + welcome_messages.get(msg)), msg
+
+
+def foreground_window():
+    user32 = ctypes.windll.user32
+    handle = user32.GetForegroundWindow()
+    buffer = ctypes.create_unicode_buffer(256)
+    user32.GetWindowTextW(handle, buffer, 256)
+    encoding = sys.stdout.encoding or "utf-8"      # keep the title printable in the console log
+    return buffer.value.encode(encoding, "replace").decode(encoding) or "untitled window"
 
 
 def choose_sound(name: str):
