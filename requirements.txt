@@ -19,4 +19,4 @@ pywin32
 vgamepad
 WMI
 word2number
-../UnifiedUI
+unified-ui @ git+https://github.com/Ilyuxadwa/UnifiedUI.git@v1.0.0
