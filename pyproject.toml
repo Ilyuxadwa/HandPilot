@@ -1,0 +1,14 @@
+[project]
+name = "handpilot"
+version = "1.0.0"
+description = "Control your PC and games with your voice and hands"
+requires-python = ">=3.14"
+
+[tool.flet]
+org = "dev.ileafdevelopment"
+product = "HandPilot"
+company = "IleafDevelopment"
+
+[tool.flet.app]
+module = "__init__"
+exclude = ["README.md", "LICENSE", "requirements.txt", "pyproject.toml"]

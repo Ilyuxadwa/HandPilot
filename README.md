@@ -56,13 +56,13 @@ pip install -r requirements.txt
 This also installs [UnifiedUI](https://github.com/Ilyuxadwa/UnifiedUI) 1.0.0 from GitHub. To install it on its own:
 
 ```bash
-pip install git+https://github.com/Ilyuxadwa/UnifiedUI.git@v1.0.0
+pip install https://github.com/Ilyuxadwa/UnifiedUI/releases/download/v1.0.0/unified_ui-1.0.0-py3-none-any.whl
 ```
 
 Run it from the project root:
 
 ```bash
-python scripts/__init__.py
+python __init__.py
 ```
 
 The speech, wake word and gesture models are included in `assets/models/`. If the gesture model is missing, it is downloaded on the first start.
@@ -81,7 +81,7 @@ The speech, wake word and gesture models are included in `assets/models/`. If th
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python scripts/__init__.py
+python __init__.py
 ```
 
 Always run the app from the project root: all paths (`config/...`, `assets/...`) are relative to it.
@@ -90,8 +90,8 @@ Always run the app from the project root: all paths (`config/...`, `assets/...`)
 
 ```
 HandPilot/
+├── __init__.py             # launcher, starts the app from scripts/
 ├── scripts/                # all Python code
-│   ├── __init__.py         # launcher, only starts the app
 │   ├── application.py      # UI pages and dialogs
 │   ├── main.py             # app context, controllers and callbacks
 │   ├── utils.py            # config loading and helpers
@@ -105,10 +105,11 @@ HandPilot/
 │   ├── game_parser.py      # .hpgame file parser
 │   └── game_profiler.py    # turns gestures and voice into game input
 ├── config/                 # phrases, commands, sounds, icons, gestures
-└── assets/
-    ├── games/              # game profiles (.hpgame)
-    ├── models/             # speech, wake word and gesture models
-    └── sounds/             # Handy's voice replies and effects
+├── assets/
+│   ├── games/              # game profiles (.hpgame)
+│   ├── models/             # speech, wake word and gesture models
+│   └── sounds/             # Handy's voice replies and effects
+└── pyproject.toml          # Flet build settings
 ```
 
 Dependencies go one way: `__init__.py` → `application.py` / `main.py` → feature modules → `utils.py`. Feature modules never import `main`.
