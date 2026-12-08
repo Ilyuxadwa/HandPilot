@@ -7,11 +7,11 @@ import utils
 
 
 
-PAGE_W = 80                 # width of the cards on the main page, percent of the work area width
-CONTENT_W = 72              # width of the rows inside those cards
-SWITCH_H = 9                # height of the drawn switches, percent of the work area height
-DIALOG_FONT = 18            # text, fields and buttons of the profiler dialog
-CONFIG_COLUMNS = (("Action", 18), ("Gesture", 26), ("Voice", 26))      # profiler dialog column title -> width, percent of the work area width
+PAGE_W = 80
+CONTENT_W = 72
+SWITCH_H = 9
+DIALOG_FONT = 18
+CONFIG_COLUMNS = (("Action", 18), ("Gesture", 26), ("Voice", 26))
 
 
 

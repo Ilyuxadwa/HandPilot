@@ -8,7 +8,7 @@ from vosk import KaldiRecognizer, Model
 SAMPLE_RATE = 16000
 VOSK_MODEL_PATH = "assets/models/vosk/vosk-model-small-en-us-0.15"
 COMMAND_RECORD_SECONDS = 4.0
-GAME_BLOCK_SAMPLES = 1600       # 0.1 s of audio per recognizer step in hands-free game mode
+GAME_BLOCK_SAMPLES = 1600
 UNKNOWN_WORD = "[unk]"
 
 
@@ -56,11 +56,11 @@ class GameVoiceListener:
         self.on_phrase = on_phrase
 
         self.phrases: set[str] = set()
-        self.prefixes: set[str] = set()     # every word-prefix of every phrase, "move" for "move forward"
-        self.changed = False                # set when phrases change, the recognizer is rebuilt in the loop
+        self.prefixes: set[str] = set()
+        self.changed = False
 
         self.recognizer = None
-        self.handled = 0                    # words of the current utterance already turned into phrases
+        self.handled = 0
         self.last_partial = ""
 
         self.audio_q: "queue.Queue[bytes]" = queue.Queue()
@@ -133,7 +133,6 @@ class GameVoiceListener:
 
     def build(self):
         self.changed = False
-        # a grammar limited to the game phrases makes short words like "up" or "jump" reliable
         grammar = json.dumps(sorted(self.phrases) + [UNKNOWN_WORD])
         self.recognizer = KaldiRecognizer(self.model, SAMPLE_RATE, grammar) if self.phrases else None
         self.restart()
@@ -154,7 +153,6 @@ class GameVoiceListener:
             self.last_partial = ""
             return
 
-        # act on a partial result once it is stable, without waiting for the pause after speech
         partial = json.loads(self.recognizer.PartialResult()).get("partial", "")
         if partial and partial == self.last_partial:
             self.emit(partial.split(), final=False)
@@ -170,13 +168,13 @@ class GameVoiceListener:
 
             if match is None:
                 if not final and rest in self.prefixes:
-                    break                   # the phrase is still being spoken
+                    break
                 index += 1
                 continue
 
             size = len(match.split())
             if not final and index + size == len(words) and any(p.startswith(match + " ") for p in self.phrases):
-                break                       # "move" may still become "move forward"
+                break
             index += size
             self.on_phrase(match)
         self.handled = index

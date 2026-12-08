@@ -11,7 +11,6 @@ import utils
 
 
 
-# Result codes returned to main.voice_command for control phrases
 CONTROL_CODES = {
     "enable_gestures": 2,
     "disable_gestures": -2,

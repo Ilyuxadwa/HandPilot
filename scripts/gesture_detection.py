@@ -40,12 +40,12 @@ GAME_POSES = {"closed_fist", "open_palm"}
 GAME_ON_FRAMES = 2
 GAME_OFF_FRAMES = 3
 
-GAME_SWIPE_SECONDS = 0.3            # a game swipe has to happen within this time
-GAME_SWIPE_MIN_DISTANCE = 0.15      # share of the frame the wrist has to travel
-GAME_SWIPE_PULSE_SECONDS = 0.25     # how long a fired swipe stays active
-GAME_SWIPE_RETURN_SECONDS = 0.8     # the opposite swipe is ignored this long, so moving the hand back does not count
-GAME_MOVING_SPEED = 0.5             # wrist speed in frames per second above which the hand counts as moving
-GAME_REST_SECONDS = 0.2             # the hand counts as resting after staying slower than that for this long
+GAME_SWIPE_SECONDS = 0.3
+GAME_SWIPE_MIN_DISTANCE = 0.15
+GAME_SWIPE_PULSE_SECONDS = 0.25
+GAME_SWIPE_RETURN_SECONDS = 0.8
+GAME_MOVING_SPEED = 0.5
+GAME_REST_SECONDS = 0.2
 
 ZONE_CENTER_X = 0.5
 ZONE_CENTER_Y = 0.5
@@ -155,9 +155,9 @@ class GameSwipeTracker:
     def reset(self):
         self.tracker.reset()
         self.last_point = None
-        self.fired = None                   # the swipe that is active right now
+        self.fired = None
         self.fired_until = 0.0
-        self.blocked = None                 # the opposite of the last swipe, until the hand rests
+        self.blocked = None
         self.blocked_until = 0.0
         self.moving_since = None
         self.resting_since = None
@@ -171,7 +171,7 @@ class GameSwipeTracker:
 
         direction = self.tracker.direction()
         if direction:
-            self.tracker.reset()            # one stroke fires once
+            self.tracker.reset()
             if direction == self.blocked and now < self.blocked_until:
                 direction = None
         if direction:
@@ -387,13 +387,12 @@ class HandState:
         swipe = self.game_swipe.update(wrist.x, wrist.y, now)
         moving = self.game_swipe.is_moving()
         if moving:
-            raw &= self.active              # a blurred moving hand often reads as a fist or a palm
+            raw &= self.active
 
         raw.update(self.zone_names(landmarks[9]))
         protected = GAME_POSES if moving and not (raw & GAME_POSES) else ()
         active = self.stabilize(raw, protected)
 
-        # swipes skip the frame debounce, they are already one clean pulse
         return active | {swipe} if swipe else active
 
 

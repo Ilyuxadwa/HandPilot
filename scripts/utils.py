@@ -1,4 +1,5 @@
 from flet import Icons
+from unified_ui.paths import user_copy
 import ctypes
 import random
 import sys
@@ -53,7 +54,8 @@ def is_game_gesture(name: str):
 
 
 def game_files():
-    return [os.path.join(GAMES_DIR, file_name) for file_name in sorted(os.listdir(GAMES_DIR)) if file_name.lower().endswith(GAME_EXTENSION)]
+    games_dir = user_copy(GAMES_DIR)
+    return [os.path.join(games_dir, file_name) for file_name in sorted(os.listdir(games_dir)) if file_name.lower().endswith(GAME_EXTENSION)]
 
 
 def icon(name: str):
@@ -76,7 +78,7 @@ def foreground_window():
     handle = user32.GetForegroundWindow()
     buffer = ctypes.create_unicode_buffer(256)
     user32.GetWindowTextW(handle, buffer, 256)
-    encoding = sys.stdout.encoding or "utf-8"      # keep the title printable in the console log
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
     return buffer.value.encode(encoding, "replace").decode(encoding) or "untitled window"
 
 

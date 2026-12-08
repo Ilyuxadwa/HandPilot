@@ -13,6 +13,7 @@ from ctypes import cast, POINTER
 from urllib.parse import quote_plus
 from rapidfuzz import fuzz, process
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+from unified_ui.paths import user_path
 
 import utils
 
@@ -20,7 +21,7 @@ import utils
 
 APP_ALIASES = utils.commands_config["app_aliases"]
 FUZZY_THRESHOLD = utils.commands_config["fuzzy_threshold"]
-SCREENSHOT_DIR = utils.commands_config["screenshot_dir"]
+SCREENSHOT_DIR = user_path(utils.commands_config["screenshot_dir"])
 COMMON_FOLDERS = utils.commands_config["common_folders"]
 
 shortcut_index = None
