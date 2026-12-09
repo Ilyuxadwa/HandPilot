@@ -11,7 +11,7 @@ company = "IleafDevelopment"
 
 [tool.flet.app]
 module = "__init__"
-exclude = ["README.md", "LICENSE", "requirements.txt", "pyproject.toml"]
+exclude = ["README.md", "LICENSE", "requirements.txt", "pyproject.toml", "dist", "build"]
 
 [tool.flet.compile]
 packages = false
