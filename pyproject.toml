@@ -1,6 +1,6 @@
 [project]
 name = "handpilot"
-version = "1.0.0"
+version = "1.0.1"
 description = "Control your PC and games with your voice and hands"
 requires-python = ">=3.14"
 
