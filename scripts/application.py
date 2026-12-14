@@ -1,4 +1,4 @@
-from unified_ui import App, tools
+from unified_ui import App, icon, tools
 import flet as ft
 
 import info
@@ -57,7 +57,7 @@ def profiler_config_dialog(app, profiler):
     message = ft.Text("", color = app.theme.error_color, size = tools.adapt_font(app, DIALOG_FONT * 0.85), font_family = app.theme.font_family)
     content = ft.Column([gestures_help, *build_rows()], spacing = tools.adapt_px(app, 14), scroll = ft.ScrollMode.AUTO)
     actions = [message, tools.cancel_button(app, "Cancel", font_size = DIALOG_FONT, on_click = lambda e: app.page.pop_dialog()),
-               tools.ok_button(app, "Save", font_size = DIALOG_FONT, icon = ft.Icons.SAVE_ROUNDED, on_click = save)]
+               tools.ok_button(app, "Save", font_size = DIALOG_FONT, icon = icon("save"), on_click = save)]
     app.open_dialog(tools.dialog(app, title = profiler, font_size = 22, content = content, actions = actions, w = 74, h = 60, modal = True))
 
 
@@ -81,12 +81,12 @@ def main_ui(app):
         return app.alignment("rspace_between",
                     tools.primary_text(app, name, 24),
                     app.alignment("rend",
-                        tools.icon_button(app, utils.icon("settings"), "main", lambda: profiler_config_dialog(app, name), h = 7, tooltip = "Configure"),
+                        tools.icon_button(app, icon("settings"), "main", lambda: profiler_config_dialog(app, name), h = 7, tooltip = "Configure"),
                         switch,
                         spacing = tools.adapt_px(app, 24)),
                     w = CONTENT_W)
 
-    icon, msg = utils.welcome_message()
+    welcome_icon, msg = utils.welcome_message()
 
     main.voice_toggle = tools.switch(app, h = SWITCH_H, on_change = lambda: main.toggle_voice_helper(main.voice_toggle.value))
     main.gesture_toggle = tools.switch(app, h = SWITCH_H, on_change = lambda: main.toggle_gestures_controls(main.gesture_toggle.value))
@@ -97,7 +97,7 @@ def main_ui(app):
     profilers = ft.Column(rows, spacing = tools.adapt_height(app, 2.5), tight = True)
 
     app.add_element(page_column(app,
-        app.alignment("rcenter", ft.Icon(icon, color = app.theme.primary, size = tools.adapt_height(app, 9)), tools.heading(app, msg, 40),
+        app.alignment("rcenter", ft.Icon(welcome_icon, color = app.theme.primary, size = tools.adapt_height(app, 9)), tools.heading(app, msg, 40),
                       w = PAGE_W, spacing = tools.adapt_px(app, 20)),
         tools.card(app, app.alignment("rspace_evenly",
             toggle("Voice Helper", main.voice_toggle),

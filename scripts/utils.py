@@ -1,4 +1,4 @@
-from flet import Icons
+from unified_ui import icon
 from unified_ui.paths import user_copy
 import ctypes
 import random
@@ -20,7 +20,6 @@ def load_config(name: str):
         return json.load(f)
 
 
-icon_map = load_config("icons.json")
 welcome_messages = load_config("welcome_messages.json")
 sound_map = load_config("sounds.json")
 phrases = load_config("phrases.json")
@@ -55,16 +54,6 @@ def is_game_gesture(name: str):
 def game_files():
     games_dir = user_copy(GAMES_DIR)
     return [os.path.join(games_dir, file_name) for file_name in sorted(os.listdir(games_dir)) if file_name.lower().endswith(GAME_EXTENSION)]
-
-
-def icon(name: str):
-    icon_key = icon_map.get(name)
-    if icon_key is None:
-        raise KeyError(f"No icon mapped for '{name}'")
-    icon_value = getattr(Icons, icon_key, None)
-    if icon_value is None:
-        raise AttributeError(f"ft.Icons has no attribute '{icon_key}'")
-    return icon_value
 
 
 def welcome_message():
