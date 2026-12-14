@@ -133,7 +133,7 @@ All paths (`config/...`, `assets/...`) are relative to the project root; the lau
 ### Adding features
 
 - **New voice command** — write a function `name(args)` in `commands.py` under the right category and add it to the `COMMANDS` registry. The registry key is the phrase the user says.
-- **New phrase or reply** — add phrases to `config/phrases.json`, the sound file to `assets/sounds/`, its name to `config/sound_files.json` and the reply group to `config/sounds.json`.
+- **New phrase or reply** — add phrases to `config/phrases.json`, the sound file to `assets/sounds/` (it is loaded automatically; its file name without extension is the sound's name) and the reply group to `config/sounds.json`.
 - **New game** — add a `.hpgame` file to `assets/games/` (see [minecraft.hpgame](assets/games/minecraft.hpgame)). It is loaded automatically:
   - `[game]` — name and controls (`keyboard_mouse`, or `gamepad` for a virtual Xbox controller)
   - `[settings]` — mouse speed, tick rate, tap time

@@ -23,7 +23,6 @@ def load_config(name: str):
 icon_map = load_config("icons.json")
 welcome_messages = load_config("welcome_messages.json")
 sound_map = load_config("sounds.json")
-sound_files = load_config("sound_files.json")
 phrases = load_config("phrases.json")
 commands_config = load_config("commands.json")
 game_gestures = load_config("game_gestures.json")

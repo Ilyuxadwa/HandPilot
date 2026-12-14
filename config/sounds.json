@@ -38,12 +38,12 @@
     
     "done": [
         "done",
-        "sure",
+        "english/sure",
         "your_wish"
     ],
 
     "unknown": [
-        "unrecognised",
+        "unrecognised_command",
         "not_understand"
     ]
 }

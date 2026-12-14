@@ -65,7 +65,7 @@ voice_controller = VoiceCommandController(logger, voice_command)
 profiler_controller = GameProfilerController()
 commands_controller = CommandController(logger, profiler_controller)
 gesture_command_controller = GestureCommandController(logger)
-gesture_controller = GestureController(logger, gesture_command_controller, profiler_controller.update, show_preview=False)
+gesture_controller = GestureController(logger, gesture_command_controller, profiler_controller.update, show_preview=True)
 game_voice_controller = GameVoiceController(logger, voice_controller.listener.model, profiler_controller)
 
 
@@ -89,9 +89,6 @@ async def start(app):
     profilers = load_profilers()
     audio_controller = AudioController(app.page)
     audio_controller.set_volume(0.5)
-    for name, src in utils.sound_files.items():
-        audio_controller.add_sound(name, src)
-
     audio_controller.on_ready(lambda: app.navigate("main_page"))
 
 
@@ -114,7 +111,7 @@ def enable_gestures_controls():
         gesture_controller.start()
         gesture_toggle.value = True
         gesture_toggle.update()
-        audio_controller.play("gestures_on")
+        audio_controller.play("gesture_control_on")
 
 
 def disable_gestures_controls():
@@ -123,7 +120,7 @@ def disable_gestures_controls():
         gesture_controller.stop()
         gesture_toggle.value = False
         gesture_toggle.update()
-        audio_controller.play("gestures_off")
+        audio_controller.play("gesture_control_off")
 
 
 def toggle_voice_helper(state):
@@ -139,10 +136,10 @@ def toggle_voice_helper(state):
 def toggle_gestures_controls(state):
     if state:
         gesture_controller.start()
-        audio_controller.play("gestures_on")
+        audio_controller.play("gesture_control_on")
     else:
         gesture_controller.stop()
-        audio_controller.play("gestures_off")
+        audio_controller.play("gesture_control_off")
 
 
 def save_profiler_config(app, name, gestures, voices):
