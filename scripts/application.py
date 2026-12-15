@@ -64,14 +64,6 @@ def profiler_config_dialog(app, profiler):
 
 # ---------- Page builders ----------
 
-def loading_ui(app):
-    app.add_element(app.alignment("ccenter",
-                        tools.progress_ring(app, 6),
-                        tools.heading(app, "Your assistant is preparing!", 48),
-                        tools.secondary_text(app, "Waiting for initialization...", 20),
-                        w = 100, h = 85, spacing = tools.adapt_height(app, 3)))
-
-
 def main_ui(app):
     def toggle(text, switch):
         return app.alignment("rcenter", tools.primary_text(app, text, 26), switch, spacing = tools.adapt_px(app, 20))
@@ -118,11 +110,11 @@ def build():
     app.set_theme("Graphite")
     app.set_logo("assets/icon.png")
     app.set_orientation("portrait")
+    app.set_loading_text("Your assistant is preparing!", "Waiting for initialization...")
 
     app.add_saved_keys("profilers_config")
     app.allow_delete_saved()
 
-    app.add_page("loading_page", loading_ui)
     app.add_page("main_page", main_ui)
 
     app.set_async_next(main.start)

@@ -89,7 +89,6 @@ async def start(app):
     profilers = load_profilers()
     audio_controller = AudioController(app.page)
     audio_controller.set_volume(0.5)
-    audio_controller.on_ready(lambda: app.navigate("main_page"))
 
 
 
