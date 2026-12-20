@@ -63,12 +63,10 @@ def reset_mouse_smoothing():
 
 def click_left():
     pyautogui.click(button="left")
-    print("[gesture_commands] Left click")
 
 
 def click_right():
     pyautogui.click(button="right")
-    print("[gesture_commands] Right click")
 
 
 
@@ -85,17 +83,15 @@ def volume_down_step():
 def brightness_up_step():
     try:
         sbc.set_brightness(f"+{BRIGHTNESS_STEP_PERCENT}")
-        print(f"[gesture_commands] Brightness +{BRIGHTNESS_STEP_PERCENT}%")
-    except sbc.ScreenBrightnessError as e:
-        print(f"[gesture_commands] Could not adjust brightness: {e}")
+    except sbc.ScreenBrightnessError:
+        pass
 
 
 def brightness_down_step():
     try:
         sbc.set_brightness(f"-{BRIGHTNESS_STEP_PERCENT}")
-        print(f"[gesture_commands] Brightness -{BRIGHTNESS_STEP_PERCENT}%")
-    except sbc.ScreenBrightnessError as e:
-        print(f"[gesture_commands] Could not adjust brightness: {e}")
+    except sbc.ScreenBrightnessError:
+        pass
 
 
 

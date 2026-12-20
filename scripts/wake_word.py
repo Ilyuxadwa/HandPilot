@@ -90,8 +90,6 @@ class WakeWordListener:
     # ---------- Audio ----------
 
     def audio_callback(self, indata, frames, time_info, status):
-        if status:
-            print(f"Mic status: {status}")
         pcm16 = (indata[:, 0] * 32767).astype(np.int16)
         self.audio_q.put(pcm16)
 

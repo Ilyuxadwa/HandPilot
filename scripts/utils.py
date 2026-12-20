@@ -1,6 +1,8 @@
 from unified_ui import icon
 from unified_ui.paths import user_copy
 import ctypes
+import logging
+import warnings
 import random
 import sys
 import json
@@ -25,6 +27,24 @@ sound_map = load_config("sounds.json")
 phrases = load_config("phrases.json")
 commands_config = load_config("commands.json")
 game_gestures = load_config("game_gestures.json")
+
+
+
+# ---------- Library logs ----------
+
+def silence_library_logs():
+    warnings.filterwarnings("ignore")
+    logging.disable(logging.CRITICAL)
+
+    try:
+        sys.stderr.flush()
+        python_stderr = os.dup(2)
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, 2)
+        os.close(devnull)
+        sys.stderr = os.fdopen(python_stderr, "w", buffering=1, encoding="utf-8", errors="replace")
+    except (AttributeError, OSError, ValueError):
+        pass
 
 
 

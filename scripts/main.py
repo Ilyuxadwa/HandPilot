@@ -3,6 +3,8 @@ from unified_ui.audio import AudioController
 from time import sleep
 
 import utils
+utils.silence_library_logs()
+
 from game_profiler import GameProfiler
 from game_parser import parse_hpgame, parse_voice
 from controllers import WakeWordController, VoiceCommandController, CommandController, GestureController, GestureCommandController, GameProfilerController, GameVoiceController

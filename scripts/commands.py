@@ -62,7 +62,6 @@ def build_shortcut_index():
             name = os.path.splitext(os.path.basename(path))[0].lower()
             index[name] = path
     shortcut_index = index
-    print(f"[commands] Indexed {len(index)} Start Menu shortcuts")
     return index
 
 
@@ -89,16 +88,13 @@ def open_app(args):
     exe_path = find_executable(resolved_name)
     if exe_path:
         os.startfile(exe_path)
-        print(f"[commands] Opened (on PATH): {resolved_name}")
         return
 
     shortcut = find_installed_app(resolved_name)
     if shortcut:
         os.startfile(shortcut)
-        print(f"[commands] Opened (found on system): {os.path.basename(shortcut)}")
         return
 
-    print(f"[commands] Could not find any app matching: '{app_name}'")
 
 
 def find_running_process(app_name):
@@ -119,11 +115,9 @@ def close_app(args):
 
     process_name = find_running_process(app_name)
     if not process_name:
-        print(f"[commands] Could not find a running app matching: '{app_name}'")
         return
 
     os.system(f"taskkill /IM {process_name} /F >nul 2>&1")
-    print(f"[commands] Closed: {process_name}")
 
 
 def search(args):
@@ -131,7 +125,6 @@ def search(args):
         return
     query = " ".join(args)
     webbrowser.open(f"https://www.google.com/search?q={quote_plus(query)}")
-    print(f"[commands] Searching: {query}")
 
 
 
@@ -145,12 +138,10 @@ def get_volume_interface():
 
 def mute(args):
     get_volume_interface().SetMute(1, None)
-    print("[commands] Muted")
 
 
 def unmute(args):
     get_volume_interface().SetMute(0, None)
-    print("[commands] Unmuted")
 
 
 def volume_up(args):
@@ -158,7 +149,6 @@ def volume_up(args):
     presses = parse_number(args) or 2
     for _ in range(presses):
         keyboard.send("volume up")
-    print(f"[commands] Volume up x{presses}")
 
 
 def volume_down(args):
@@ -166,35 +156,29 @@ def volume_down(args):
     presses = parse_number(args) or 2
     for _ in range(presses):
         keyboard.send("volume down")
-    print(f"[commands] Volume down x{presses}")
 
 
 def set_volume(args):
     percent = parse_number(args)
     if percent is None:
-        print("[commands] set volume needs a number 0-100")
         return
     percent = max(0, min(100, percent))
     get_volume_interface().SetMasterVolumeLevelScalar(percent / 100.0, None)
-    print(f"[commands] Volume set to {percent}%")
 
 
 def media_play_pause(args):
     import keyboard
     keyboard.send("play/pause media")
-    print("[commands] Media play/pause")
 
 
 def media_next(args):
     import keyboard
     keyboard.send("next track")
-    print("[commands] Media next track")
 
 
 def media_previous(args):
     import keyboard
     keyboard.send("previous track")
-    print("[commands] Media previous track")
 
 
 def mic_mute(args):
@@ -202,9 +186,8 @@ def mic_mute(args):
         mic = AudioUtilities.GetMicrophone()
         interface = mic.EndpointVolume
         interface.SetMute(1, None)
-        print("[commands] Microphone muted")
     except AttributeError:
-        print("[commands] Microphone control not supported by this pycaw version")
+        pass
 
 
 def mic_unmute(args):
@@ -212,9 +195,8 @@ def mic_unmute(args):
         mic = AudioUtilities.GetMicrophone()
         interface = mic.EndpointVolume
         interface.SetMute(0, None)
-        print("[commands] Microphone unmuted")
     except AttributeError:
-        print("[commands] Microphone control not supported by this pycaw version")
+        pass
 
 
 
@@ -232,16 +214,12 @@ def screenshot(args):
         bbox = (rect.left, rect.top, rect.right, rect.bottom)
         ImageGrab.grab(bbox=bbox).save(filename)
     else:
-        if mode != "full":
-            print(f"[commands] Unknown screenshot mode '{mode}', defaulting to full")
         ImageGrab.grab().save(filename)
 
-    print(f"[commands] Screenshot ({mode if mode in ('full', 'window') else 'full'}) saved: {filename}")
 
 
 def switch_mode(args):
     if not args or args[0].lower() not in ("light", "dark"):
-        print("[commands] switch mode needs 'light' or 'dark'")
         return
 
     mode = args[0].lower()
@@ -252,8 +230,7 @@ def switch_mode(args):
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
             winreg.SetValueEx(key, "AppsUseLightTheme", 0, winreg.REG_DWORD, value)
             winreg.SetValueEx(key, "SystemUsesLightTheme", 0, winreg.REG_DWORD, value)
-    except OSError as e:
-        print(f"[commands] Failed to switch mode: {e}")
+    except OSError:
         return
 
     HWND_BROADCAST = 0xFFFF
@@ -263,7 +240,6 @@ def switch_mode(args):
         HWND_BROADCAST, WM_SETTINGCHANGE, 0, "ImmersiveColorSet",
         SMTO_ABORTIFHUNG, 100, None
     )
-    print(f"[commands] Switched to {mode} mode")
 
 
 def get_brightness_objects():
@@ -282,15 +258,13 @@ def get_brightness_objects():
 def set_brightness(args):
     level = parse_number(args)
     if level is None:
-        print("[commands] set brightness needs a number 0-100")
         return
     level = max(0, min(100, level))
     try:
         methods, _ = get_brightness_objects()
         methods.WmiSetBrightness(level, 0)
-        print(f"[commands] Brightness set to {level}%")
-    except Exception as e:
-        print(f"[commands] Failed to set brightness (display may not support it): {e}")
+    except Exception:
+        pass
 
 
 def adjust_brightness(delta):
@@ -298,9 +272,8 @@ def adjust_brightness(delta):
         methods, current = get_brightness_objects()
         new_level = max(0, min(100, current + delta))
         methods.WmiSetBrightness(new_level, 0)
-        print(f"[commands] Brightness {'up' if delta > 0 else 'down'} to {new_level}%")
-    except Exception as e:
-        print(f"[commands] Failed to adjust brightness (display may not support it): {e}")
+    except Exception:
+        pass
 
 
 def brightness_up(args):
@@ -318,28 +291,23 @@ def brightness_down(args):
 
 def create_folder(args):
     if not args:
-        print("[commands] create folder needs a name")
         return
     name = " ".join(args)
     path = name if os.path.isabs(name) else os.path.join(os.path.expanduser("~"), "Desktop", name)
     os.makedirs(path, exist_ok=True)
-    print(f"[commands] Created folder: {path}")
 
 
 def create_file(args):
     if not args:
-        print("[commands] create file needs a name")
         return
     name = " ".join(args)
     path = name if os.path.isabs(name) else os.path.join(os.path.expanduser("~"), "Desktop", name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "a", encoding="utf-8").close()
-    print(f"[commands] Created file: {path}")
 
 
 def open_folder(args):
     if not args:
-        print("[commands] open folder needs a name or path")
         return
     name = " ".join(args)
     if os.path.isabs(name) or os.path.exists(name):
@@ -349,10 +317,8 @@ def open_folder(args):
         path = os.path.join(os.path.expanduser("~"), folder) if folder else os.path.join(os.path.expanduser("~"), "Desktop", name)
 
     if not os.path.exists(path):
-        print(f"[commands] Folder not found: {path}")
         return
     os.startfile(path)
-    print(f"[commands] Opened folder: {path}")
 
 
 
@@ -361,26 +327,22 @@ def open_folder(args):
 def snap_left(args):
     import keyboard
     keyboard.send("windows+left")
-    print("[commands] Snapped active window left")
 
 
 def snap_right(args):
     import keyboard
     keyboard.send("windows+right")
-    print("[commands] Snapped active window right")
 
 
 def show_desktop(args):
     import keyboard
     keyboard.send("windows+d")
-    print("[commands] Toggled show desktop")
 
 
 def close_active_window(args):
     WM_CLOSE = 0x0010
     hwnd = ctypes.windll.user32.GetForegroundWindow()
     ctypes.windll.user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
-    print("[commands] Closed active window")
 
 
 def type_text(args):
@@ -389,7 +351,6 @@ def type_text(args):
     import keyboard
     text = " ".join(args)
     keyboard.write(text)
-    print(f"[commands] Typed: {text}")
 
 
 
@@ -397,27 +358,22 @@ def type_text(args):
 
 def lock_pc(args):
     ctypes.windll.user32.LockWorkStation()
-    print("[commands] Locked workstation")
 
 
 def sleep_pc(args):
     os.system("rundll32.exe powrprof.dll,SetSuspendState 0,1,0")
-    print("[commands] Sleeping")
 
 
 def shutdown_pc(args):
     os.system("shutdown /s /t 15")
-    print("[commands] Shutdown scheduled in 15s (say 'cancel shutdown' to abort)")
 
 
 def restart_pc(args):
     os.system("shutdown /r /t 15")
-    print("[commands] Restart scheduled in 15s (say 'cancel shutdown' to abort)")
 
 
 def cancel_shutdown(args):
     os.system("shutdown /a")
-    print("[commands] Cancelled pending shutdown/restart")
 
 
 def empty_recycle_bin(args):
@@ -428,7 +384,6 @@ def empty_recycle_bin(args):
         None, None,
         SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND
     )
-    print("[commands] Emptied recycle bin")
 
 
 
