@@ -509,6 +509,7 @@ class GestureDetector:
         self.cursor_positions = {}
         self.last_fired_label = None
         self.last_fired_time = 0.0
+        self.preview_open = False
 
 
     def close(self):
@@ -713,7 +714,17 @@ class GestureDetector:
                         cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 0), 2)
 
         cv2.imshow(PREVIEW_WINDOW_NAME, frame)
+        self.preview_open = True
         return cv2.waitKey(1) & 0xFF != ord("q")
+
+
+    def close_preview(self):
+        if not self.preview_open:
+            return
+
+        cv2.destroyWindow(PREVIEW_WINDOW_NAME)
+        cv2.waitKey(1)
+        self.preview_open = False
 
 
     def draw_landmarks(self, frame, landmarks, color):

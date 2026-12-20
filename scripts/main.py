@@ -17,6 +17,10 @@ gesture_toggle = None
 profilers: dict[str, GameProfiler] = {}
 profilers_config = {}
 
+settings = {
+    "show_gestures_preview": False,
+}
+
 
 
 # ---------- Voice callbacks ----------
@@ -65,8 +69,21 @@ voice_controller = VoiceCommandController(logger, voice_command)
 profiler_controller = GameProfilerController()
 commands_controller = CommandController(logger, profiler_controller)
 gesture_command_controller = GestureCommandController(logger)
-gesture_controller = GestureController(logger, gesture_command_controller, profiler_controller.update, show_preview=True)
+gesture_controller = GestureController(logger, gesture_command_controller, profiler_controller.update, show_preview=settings["show_gestures_preview"])
 game_voice_controller = GameVoiceController(logger, voice_controller.listener.model, profiler_controller)
+
+
+
+# ---------- Settings ----------
+
+def setting_changer(key):
+    return lambda value: change_setting(key, value)
+
+
+def change_setting(key, value):
+    settings[key] = value
+    if key == "show_gestures_preview":
+        gesture_controller.show_preview = value
 
 
 

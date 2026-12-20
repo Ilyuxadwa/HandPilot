@@ -325,6 +325,8 @@ class GestureController:
                 active_region = self.gesture_command_controller.get_active_region()
                 if not self.detector.render_preview(frame, active_region, self.game_mode):
                     self.running = False
+            else:
+                self.detector.close_preview()
 
         if self.game_mode and self.game_callback:
             self.game_callback({})

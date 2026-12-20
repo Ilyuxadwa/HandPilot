@@ -1,4 +1,4 @@
-from unified_ui import App, icon, tools
+from unified_ui import App, Settings, icon, tools
 import flet as ft
 
 import info
@@ -103,6 +103,15 @@ def main_ui(app):
 
 # ---------- Application ----------
 
+def build_settings():
+    settings = Settings()
+
+    gestures_category = settings.add_category("gestures", "Gestures")
+    gestures_category.add_toggle("show_gestures_preview", "Show gestures preview", main.settings["show_gestures_preview"], on_change=main.setting_changer("show_gestures_preview"))
+
+    return settings
+
+
 def build():
     app = App()
 
@@ -111,6 +120,7 @@ def build():
     app.set_logo("assets/icon.png")
     app.set_orientation("portrait")
     app.set_loading_text("Your assistant is preparing!", "Waiting for initialization...")
+    app.custom_settings(build_settings())
 
     app.add_saved_keys("profilers_config")
     app.allow_delete_saved()
