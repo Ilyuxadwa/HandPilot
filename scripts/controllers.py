@@ -79,6 +79,7 @@ class VoiceCommandController:
             self.function(text.split())
         else:
             self.logger.info("Nothing heard...")
+            self.function(-1)
 
 
 

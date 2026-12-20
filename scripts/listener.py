@@ -6,7 +6,7 @@ from vosk import KaldiRecognizer, Model
 
 
 SAMPLE_RATE = 16000
-VOSK_MODEL_PATH = "assets/models/vosk/vosk-model-small-en-us-0.15"
+VOSK_MODEL_PATH = "assets/models/vosk/vosk-model-en-us-0.22-lgraph"
 COMMAND_SILENCE_SECONDS = 4.0
 BLOCK_SAMPLES = 1600
 UNKNOWN_WORD = "[unk]"

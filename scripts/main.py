@@ -57,6 +57,7 @@ def voice_command(parts):
             enable_gestures_controls()
         elif execution == -3:
             disable_voice_helper()
+            return
         else:
             audio_controller.play(utils.choose_sound(execution))
         wake_controller.start()

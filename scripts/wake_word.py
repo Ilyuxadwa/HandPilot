@@ -14,6 +14,7 @@ DETECTION_THRESHOLD = 0.5
 COOLDOWN_SECONDS = 1.5
 GRACE_SECONDS = 1.0
 FLUSH_SECONDS = 2.0
+NOISE_FLOOR_DBFS = -55
 
 WAKEWORD_MODEL_PATHS = ["assets/models/wakeword/handy.onnx"]
 
@@ -50,6 +51,7 @@ class WakeWordListener:
 
         self.audio_q: "queue.Queue[np.ndarray]" = queue.Queue()
         self.running = False
+        self.rng = np.random.default_rng()
 
 
     # ---------- Control ----------
@@ -94,15 +96,18 @@ class WakeWordListener:
     def audio_callback(self, indata, frames, time_info, status):
         if status and self.logger:
             self.logger.warn(f"Mic status: {status}")
-        pcm16 = (indata[:, 0] * 32767).astype(np.int16)
-        self.audio_q.put(pcm16)
+        self.audio_q.put(self.to_pcm16(indata[:, 0]))
+
+
+    def to_pcm16(self, samples):
+        noise = self.rng.normal(0.0, 10 ** (NOISE_FLOOR_DBFS / 20), len(samples))
+        return (np.clip(samples + noise, -1.0, 1.0) * 32767).astype(np.int16)
 
 
     def flush(self):
         self.model.reset()
-        silence = np.zeros(FRAME_SAMPLES, dtype=np.int16)
         for i in range(int(FLUSH_SECONDS * SAMPLE_RATE / FRAME_SAMPLES)):
-            self.model.predict(silence)
+            self.model.predict(self.to_pcm16(np.zeros(FRAME_SAMPLES)))
         self.model.reset()
 
         while True:
