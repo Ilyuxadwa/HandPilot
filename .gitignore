@@ -3,3 +3,4 @@ build
 dist
 .venv
 screenshots
+assets/models/vosk
