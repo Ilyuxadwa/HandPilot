@@ -81,17 +81,11 @@ def volume_down_step():
 
 
 def brightness_up_step():
-    try:
-        sbc.set_brightness(f"+{BRIGHTNESS_STEP_PERCENT}")
-    except sbc.ScreenBrightnessError:
-        pass
+    sbc.set_brightness(f"+{BRIGHTNESS_STEP_PERCENT}")
 
 
 def brightness_down_step():
-    try:
-        sbc.set_brightness(f"-{BRIGHTNESS_STEP_PERCENT}")
-    except sbc.ScreenBrightnessError:
-        pass
+    sbc.set_brightness(f"-{BRIGHTNESS_STEP_PERCENT}")
 
 
 

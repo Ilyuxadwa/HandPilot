@@ -28,11 +28,13 @@ class WakeWordListener:
     def __init__(
         self,
         on_detected: Callable[[str, float], None],
+        logger=None,
         model_paths: Optional[list[str]] = WAKEWORD_MODEL_PATHS,
         threshold: float = DETECTION_THRESHOLD,
         cooldown: float = COOLDOWN_SECONDS,
     ):
         self.on_detected = on_detected
+        self.logger = logger
         self.threshold = threshold
         self.cooldown = cooldown
         self.last_trigger_time = 0.0
@@ -90,6 +92,8 @@ class WakeWordListener:
     # ---------- Audio ----------
 
     def audio_callback(self, indata, frames, time_info, status):
+        if status and self.logger:
+            self.logger.warn(f"Mic status: {status}")
         pcm16 = (indata[:, 0] * 32767).astype(np.int16)
         self.audio_q.put(pcm16)
 

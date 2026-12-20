@@ -117,6 +117,7 @@ def disable_voice_helper():
     global voice_toggle
     if voice_toggle.value:
         wake_controller.stop()
+        logger.info("Voice helper disabled")
         voice_toggle.value = False
         voice_toggle.update()
         update_game_voice()
@@ -144,9 +145,11 @@ def disable_gestures_controls():
 def toggle_voice_helper(state):
     if state:
         wake_controller.start()
+        logger.info("Voice helper enabled, listening for the wake word")
         audio_controller.play(utils.choose_sound("greetings"))
     else:
         wake_controller.stop()
+        logger.info("Voice helper disabled")
         audio_controller.play(utils.choose_sound("farewell"))
     update_game_voice()
 

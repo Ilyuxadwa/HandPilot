@@ -28,7 +28,7 @@ class WakeWordController:
     def __init__(self, logger, callback):
         self.logger = logger
         self.callback = callback
-        self.listener = WakeWordListener(on_detected=self.handle_detected)
+        self.listener = WakeWordListener(on_detected=self.handle_detected, logger=logger)
         self.thread: threading.Thread | None = None
 
 
@@ -238,7 +238,12 @@ class CommandController:
         args = parts[cmd_len:]
         if self.logger:
             self.logger.info(f"Executing: {cmd_name} (score={cmd_score:.0f}) args={args}")
-        self.commands[cmd_name](args)
+        try:
+            self.commands[cmd_name](args)
+        except Exception as e:
+            if self.logger:
+                self.logger.error(f"Command '{cmd_name}' failed: {e}")
+            return -1
         return 1
 
 
@@ -331,6 +336,9 @@ class GestureController:
         if self.game_mode and self.game_callback:
             self.game_callback({})
 
+        if self.logger:
+            self.logger.info("GestureController stopped")
+
         self.detector.close()
         self.detector = None
 
@@ -378,7 +386,11 @@ class GestureCommandController:
 
         if self.logger:
             self.logger.info(f"Executing gesture action: {hand}_{gesture_name} (mode={self.mode})")
-        action()
+        try:
+            action()
+        except Exception as e:
+            if self.logger:
+                self.logger.error(f"Gesture action '{hand}_{gesture_name}' failed: {e}")
 
 
     def handle_move(self, positions):

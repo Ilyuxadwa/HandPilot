@@ -96,7 +96,6 @@ def open_app(args):
         return
 
 
-
 def find_running_process(app_name):
     names = {p.info["name"] for p in psutil.process_iter(["name"]) if p.info["name"]}
     if not names:
@@ -182,21 +181,15 @@ def media_previous(args):
 
 
 def mic_mute(args):
-    try:
-        mic = AudioUtilities.GetMicrophone()
-        interface = mic.EndpointVolume
-        interface.SetMute(1, None)
-    except AttributeError:
-        pass
+    mic = AudioUtilities.GetMicrophone()
+    interface = mic.EndpointVolume
+    interface.SetMute(1, None)
 
 
 def mic_unmute(args):
-    try:
-        mic = AudioUtilities.GetMicrophone()
-        interface = mic.EndpointVolume
-        interface.SetMute(0, None)
-    except AttributeError:
-        pass
+    mic = AudioUtilities.GetMicrophone()
+    interface = mic.EndpointVolume
+    interface.SetMute(0, None)
 
 
 
@@ -217,7 +210,6 @@ def screenshot(args):
         ImageGrab.grab().save(filename)
 
 
-
 def switch_mode(args):
     if not args or args[0].lower() not in ("light", "dark"):
         return
@@ -226,12 +218,9 @@ def switch_mode(args):
     value = 1 if mode == "light" else 0
     key_path = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
-            winreg.SetValueEx(key, "AppsUseLightTheme", 0, winreg.REG_DWORD, value)
-            winreg.SetValueEx(key, "SystemUsesLightTheme", 0, winreg.REG_DWORD, value)
-    except OSError:
-        return
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, "AppsUseLightTheme", 0, winreg.REG_DWORD, value)
+        winreg.SetValueEx(key, "SystemUsesLightTheme", 0, winreg.REG_DWORD, value)
 
     HWND_BROADCAST = 0xFFFF
     WM_SETTINGCHANGE = 0x001A
@@ -260,20 +249,14 @@ def set_brightness(args):
     if level is None:
         return
     level = max(0, min(100, level))
-    try:
-        methods, _ = get_brightness_objects()
-        methods.WmiSetBrightness(level, 0)
-    except Exception:
-        pass
+    methods, _ = get_brightness_objects()
+    methods.WmiSetBrightness(level, 0)
 
 
 def adjust_brightness(delta):
-    try:
-        methods, current = get_brightness_objects()
-        new_level = max(0, min(100, current + delta))
-        methods.WmiSetBrightness(new_level, 0)
-    except Exception:
-        pass
+    methods, current = get_brightness_objects()
+    new_level = max(0, min(100, current + delta))
+    methods.WmiSetBrightness(new_level, 0)
 
 
 def brightness_up(args):
