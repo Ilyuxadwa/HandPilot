@@ -4,7 +4,7 @@ import re
 
 from gesture_detection import GestureDetector
 from wake_word import WakeWordListener
-from listener import CommandListener, GameVoiceListener
+from listener import CommandListener, GameVoiceListener, COMMAND_SILENCE_SECONDS
 import gesture_commands
 import commands
 import utils
@@ -69,12 +69,12 @@ class VoiceCommandController:
 
     # ---------- Control ----------
 
-    def start(self, *_args):
-        threading.Thread(target=self.listen, daemon=True).start()
+    def start(self, gaming=False):
+        threading.Thread(target=self.listen, args=(gaming,), daemon=True).start()
 
 
-    def listen(self):
-        text = self.listener.listen_for_command()
+    def listen(self, gaming):
+        text = self.listener.listen_for_command(None if gaming else COMMAND_SILENCE_SECONDS)
         if text:
             self.function(text.split())
         else:

@@ -31,7 +31,7 @@ def on_wake_word_detected(name, score):
     wake_controller.stop()
     game_voice_controller.pause()
     audio_controller.play("waiting")
-    voice_controller.start()
+    voice_controller.start(gaming=bool(profiler_controller.profilers))
 
 
 def voice_command(parts):

@@ -7,8 +7,8 @@ from vosk import KaldiRecognizer, Model
 
 SAMPLE_RATE = 16000
 VOSK_MODEL_PATH = "assets/models/vosk/vosk-model-small-en-us-0.15"
-COMMAND_RECORD_SECONDS = 4.0
-GAME_BLOCK_SAMPLES = 1600
+COMMAND_SILENCE_SECONDS = 4.0
+BLOCK_SAMPLES = 1600
 UNKNOWN_WORD = "[unk]"
 
 
@@ -26,22 +26,35 @@ class CommandListener:
 
     # ---------- Listening ----------
 
-    def record_clip(self, seconds=COMMAND_RECORD_SECONDS):
-        audio = sd.rec(int(seconds * SAMPLE_RATE), samplerate=SAMPLE_RATE, channels=1, dtype="int16")
-        sd.wait()
-        return audio.flatten()
-
-
-    def transcribe(self, audio):
+    def listen_for_command(self, silence_timeout=COMMAND_SILENCE_SECONDS):
+        audio_q: "queue.Queue[bytes]" = queue.Queue()
         self.recognizer.Reset()
-        self.recognizer.AcceptWaveform(audio.tobytes())
-        result = json.loads(self.recognizer.FinalResult())
-        return result.get("text", "").strip()
+        silent_seconds = 0.0
 
+        with sd.RawInputStream(
+            samplerate=SAMPLE_RATE,
+            channels=1,
+            dtype="int16",
+            blocksize=BLOCK_SAMPLES,
+            callback=lambda indata, frames, time_info, status: audio_q.put(bytes(indata)),
+        ):
+            while True:
+                try:
+                    data = audio_q.get(timeout=0.5)
+                except queue.Empty:
+                    continue
 
-    def listen_for_command(self):
-        audio = self.record_clip()
-        return self.transcribe(audio)
+                if self.recognizer.AcceptWaveform(data):
+                    text = json.loads(self.recognizer.Result()).get("text", "").strip()
+                    if text:
+                        return text
+                elif json.loads(self.recognizer.PartialResult()).get("partial", ""):
+                    silent_seconds = 0.0
+                    continue
+
+                silent_seconds += BLOCK_SAMPLES / SAMPLE_RATE
+                if silence_timeout is not None and silent_seconds >= silence_timeout:
+                    return ""
 
 
 
@@ -85,7 +98,7 @@ class GameVoiceListener:
             samplerate=SAMPLE_RATE,
             channels=1,
             dtype="int16",
-            blocksize=GAME_BLOCK_SAMPLES,
+            blocksize=BLOCK_SAMPLES,
             callback=self.audio_callback,
         ):
             while self.running:
